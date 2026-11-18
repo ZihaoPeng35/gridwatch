@@ -2,18 +2,23 @@
 #   powershell -File tools\gcp\99_teardown.ps1            # pause both schedulers (no more runs)
 #   powershell -File tools\gcp\99_teardown.ps1 -Delete    # delete jobs, schedulers, Pub/Sub, bucket
 # Deleting asks for confirmation; export docs/evidence first (tools\gcp\export_evidence.ps1).
-param([switch]$Delete)
+param([switch]$Delete, [switch]$DryRun)  # -DryRun: report what would be paused
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\config.ps1"
 Invoke-Gcloud config set project $Project
 
 foreach ($s in @($Schedule, $EiaSchedule)) {
     if (Test-Gcloud scheduler jobs describe $s --location=$Region) {
-        Invoke-Gcloud scheduler jobs pause $s --location=$Region
-        Write-Output "Paused scheduler $s"
+        $state = & gcloud scheduler jobs describe $s --location=$Region --format="value(state)"
+        if ($state -eq "ENABLED" -and $DryRun) {
+            Write-Output "DRY RUN: would pause scheduler $s"
+        } elseif ($state -eq "ENABLED") {
+            Invoke-Gcloud scheduler jobs pause $s --location=$Region
+            Write-Output "Paused scheduler $s"
+        } else { Write-Output "Scheduler $s already $state" }
     }
 }
-if (-not $Delete) { Write-Output "Paused only. Re-run with -Delete to remove resources."; exit 0 }
+if ($DryRun -or -not $Delete) { Write-Output "Paused only. Re-run with -Delete to remove resources."; exit 0 }
 
 $answer = Read-Host "Type DELETE to remove jobs, schedulers, Pub/Sub, the EIA secret and gs://$Bucket"
 if ($answer -ne "DELETE") { Write-Output "Cancelled."; exit 1 }

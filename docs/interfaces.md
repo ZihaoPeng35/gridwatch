@@ -7,8 +7,8 @@ Status legend: **live** (deployed), **agreed** (team signed off), **proposed** (
 
 | Item | Value | Notes |
 |---|---|---|
-| GCP project | `<gcp-project-id>` (us-central1) | trial billing, never upgraded; scripts in `tools/gcp/` |
-| Landing bucket | `gs://<gcp-project-id>-landing` | **live**; objects auto-delete after 30 days |
+| GCP project | `<project>` in us-central1 (ID in `tools/gcp/config.local.ps1`, not in git) | trial billing, never upgraded; scripts in `tools/gcp/` |
+| Landing bucket | `gs://<project>-landing` | **live**; objects auto-delete after 30 days |
 | Pub/Sub topics | `gridwatch-nyiso`, `gridwatch-eia` | **live**; audit subscriptions `*-audit`, 7-day retention |
 | Cloud Run jobs | `nyiso-poller` (every 5 min), `eia-poller` (hourly at :20 UTC) | **live**; runtime SA `gridwatch-poller` |
 | Secret Manager | `eia-api-key` (us-central1 only: org location policy) | read only by `gridwatch-poller` |

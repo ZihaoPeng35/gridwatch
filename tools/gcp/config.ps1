@@ -1,8 +1,9 @@
 # Shared settings for the GCP scripts. Dot-source: . .\tools\gcp\config.ps1
-# No secrets here: IDs and names only.
-$Project       = "<gcp-project-id>"
-$ParentFolder  = "<folder-id>"              # same UChicago folder as the course projects
-$BillingAcct   = "<billing-account-id>"      # trial billing account (never upgraded)
+# Account-specific IDs (project, folder, billing account) live in config.local.ps1, which is
+# gitignored. Copy config.local.example.ps1 to config.local.ps1 and fill it in.
+$localConfig = Join-Path $PSScriptRoot "config.local.ps1"
+if (-not (Test-Path $localConfig)) { throw "Missing $localConfig (copy config.local.example.ps1)" }
+. $localConfig   # sets $Project, $ParentFolder, $BillingAcct
 $Region        = "us-central1"               # GCS free tier applies in us-central1
 $Bucket        = "$Project-landing"
 $Topic         = "gridwatch-nyiso"

@@ -33,3 +33,6 @@ Thumbs.db
 
 # Hour-level NYISO values (derived but close to raw): keep local only
 docs/evidence/**/crosscheck_*.csv
+
+# Account-specific GCP IDs (project, folder, billing account)
+tools/gcp/config.local.ps1
