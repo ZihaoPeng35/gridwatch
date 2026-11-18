@@ -24,11 +24,15 @@ if (-not (Test-Gcloud pubsub subscriptions describe $Subscription)) {
 } else { Write-Output "Subscription $Subscription exists" }
 
 # --- Service accounts
+$newSA = $false
 foreach ($sa in @($PollerSA, $SchedulerSA)) {
     if (-not (Test-Gcloud iam service-accounts describe "$sa@$Project.iam.gserviceaccount.com")) {
         Invoke-Gcloud iam service-accounts create $sa --display-name="GridWatch $sa"
+        $newSA = $true
     } else { Write-Output "Service account $sa exists" }
 }
+# New service accounts take up to ~1 min to become visible to IAM ("does not exist" otherwise).
+if ($newSA) { Write-Output "Waiting 60s for IAM to see the new service accounts"; Start-Sleep 60 }
 $pollerEmail = "$PollerSA@$Project.iam.gserviceaccount.com"
 
 # Poller may read/write objects in this one bucket and publish to this one topic. Nothing else.

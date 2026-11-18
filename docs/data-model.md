@@ -1,6 +1,6 @@
 # GridWatch data model (Week 8 draft)
 
-Status: **draft for the Week 8 check-in.** Stage 3 (Wenyu) owns the final model; changes are
+Status: **team draft for the Week 8 check-in.** Changes are
 agreed in `docs/interfaces.md`. Numbers below come from `docs/evidence/week8/summary.json`.
 
 ## Layers

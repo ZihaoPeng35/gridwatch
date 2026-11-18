@@ -1,0 +1,22 @@
+# Export live-stream evidence from GCP into data/evidence_raw/ (gitignored), then
+# summarize it into docs/evidence/ with tools/summarize_stream_evidence.py.
+# Read-only: lists and reads, never modifies cloud resources (Pub/Sub pull does not ack).
+param([string]$Freshness = "2d")
+$ErrorActionPreference = "Stop"
+. "$PSScriptRoot\config.ps1"
+$root = Resolve-Path "$PSScriptRoot\..\.."
+$out = Join-Path $root "data\evidence_raw"
+New-Item -ItemType Directory -Force $out | Out-Null
+
+$filter = "resource.type=`"cloud_run_job`" AND resource.labels.job_name=`"$Job`" AND jsonPayload.event=`"nyiso_poll`""
+& gcloud logging read $filter --project=$Project --freshness=$Freshness --limit=20000 --format=json |
+    Out-File -Encoding utf8 (Join-Path $out "poll_logs.json")
+& gcloud run jobs executions list --job=$Job --region=$Region --project=$Project --limit=1000 --format=json |
+    Out-File -Encoding utf8 (Join-Path $out "executions.json")
+& gcloud storage ls --long --recursive "gs://$Bucket/bronze/**" |
+    Out-File -Encoding utf8 (Join-Path $out "objects.txt")
+& gcloud pubsub subscriptions pull $Subscription --project=$Project --limit=10 --format=json |
+    Out-File -Encoding utf8 (Join-Path $out "pubsub_sample.json")
+& gcloud scheduler jobs describe $Schedule --location=$Region --project=$Project --format=json |
+    Out-File -Encoding utf8 (Join-Path $out "scheduler.json")
+Write-Output "Exported to $out"
