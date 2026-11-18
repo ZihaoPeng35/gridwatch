@@ -166,57 +166,93 @@ suspects = S["eia_dq_suspect_bas"]
 n_suspect = len(suspects)
 
 
+def source_card(s, x, y, w, h, name, owner, live, rows):
+    box(s, x, y, w, h, fill=CARD)
+    text(s, x + 0.22, y + 0.14, w - 1.3, 0.4, name, size=19, bold=True)
+    text(s, x + 0.22, y + 0.55, w - 0.4, 0.3, owner, size=11, color=GREY)
+    chip = box(s, x + w - 1.0, y + 0.18, 0.8, 0.32, fill=GREEN if live else WHITE,
+               line=None if live else BLUE, dash=not live)  # fmt: skip
+    del chip
+    text(s, x + w - 1.0, y + 0.18, 0.8, 0.32, "LIVE" if live else "NEXT", size=11, bold=True,
+         color=WHITE if live else BLUE, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
+    text(s, x + 0.22, y + 1.0, w - 0.4, h - 1.1,
+         [[(f"{label}  ", {"bold": True, "color": BLUE, "size": 12}), (body, {})]
+          for label, body in rows],
+         size=12.5, space_after=7)  # fmt: skip
+
+
 def build() -> Presentation:
     prs = Presentation()
     prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
     blank = prs.slide_layouts[6]
-
-    # ---------------------------------------------------------- 1. title / status
-    s = prs.slides.add_slide(blank)
-    bg(s, NAVY)
-    text(s, 0.6, 0.55, 12.1, 1.0, "GridWatch: Week 8 check-in", size=44, bold=True, color=WHITE)
-    text(s, 0.6, 1.5, 12, 0.5, "Team 5 · Jet2 Holiday  ·  ADSP 31011  ·  November 18, 2026",
-         size=20, color=ICE)  # fmt: skip
-    text(s, 0.6, 2.45, 6.6, 0.5, "Where we are", size=22, bold=True, color=AMBER)
-    text(
-        s, 0.6, 2.95, 6.4, 2.4,
-        [
-            (
-                "Both live streams run in Google Cloud: Cloud Scheduler starts Cloud Run jobs "
-                "(NYISO every 5 min, EIA-930 hourly) that land files in Cloud Storage and "
-                "announce them on Pub/Sub."
-                if EIA_LIVE
-                else "The NYISO stream runs in Google Cloud: Cloud Scheduler starts a Cloud Run "
-                "job every 5 minutes that lands files in Cloud Storage and announces them on Pub/Sub."
-            ),
-            "The data model is drafted at a grain we can defend: one BA × one hour.",
-            "First EDA ran on real data: 7 weeks of NYISO through our own parser, and "
-            "16 months of EIA-930.",
-        ],
-        size=17, color=WHITE, space_after=10,
-    )  # fmt: skip
-    box(s, 0.6, 5.55, 6.4, 1.05, fill=BLUE_DARK, line=BLUE)
-    text(
-        s, 0.85, 5.55, 6.0, 1.05,
-        [[("Question  ", {"bold": True, "color": AMBER}),
-          ("When, where and in what weather do day-ahead forecasts miss, what does a miss "
-           "cost, and can we catch one live?", {})]],
-        size=15, color=WHITE, anchor=MSO_ANCHOR.MIDDLE,
-    )  # fmt: skip
-    stat_card(s, 7.55, 2.45, 5.2, 1.3, fmt_int(S["system_hours"]) + " h",
-              "NYISO day-ahead forecasts scored against actuals, Oct 1 – Nov 17")  # fmt: skip
-    stat_card(s, 7.55, 3.95, 5.2, 1.3, f"{S['eia_rows'] / 1000:.0f}K",
-              f"EIA-930 BA-hours profiled across {S['eia_bas']} balancing authorities")  # fmt: skip
-    stat_card(s, 7.55, 5.45, 5.2, 1.3, f"{S['crosscheck_actual_diff_pct_median']:+.2f}%",
-              f"EIA vs NYISO actual load, median gap over {fmt_int(S['crosscheck_hours'])} "
-              "matched hours")  # fmt: skip
-    s.notes_slide.notes_text_frame.text = (
-        "We are Team 5, GridWatch. In one sentence: our live NYISO stream runs in the cloud, "
-        "the data model is drafted, and we already have first results from real data. "
-        "We scored 1,150 hours of New York day-ahead forecasts against actual load, profiled "
-        "729 thousand EIA-930 rows, and checked that two independent sources agree."
+    lag_min = round(ST["pal_lag_seconds_median"] / 60)
+    runs = ST["executions_succeeded"] + ST.get("eia_executions_succeeded", 0)
+    failed = ST["executions_failed"] + (
+        ST.get("eia_executions", 0) - ST.get("eia_executions_succeeded", 0)
     )
-    footer(s, 1, dark=True)
+    # Respondents include EIA's regional totals (verified on a landed batch: all present).
+    live_bas = ST["eia_respondents_max"] - len(EIA_REGIONS)
+
+    # ---------------------------------------------------------- 1. data sources
+    s = prs.slides.add_slide(blank)
+    bg(s, WHITE)
+    text(s, 0.6, 0.18, 12.1, 0.35,
+         [[("GridWatch  ·  Team 5 Jet2 Holiday  ·  ", {"bold": True}),
+           ("when, where and in what weather do day-ahead demand forecasts miss?", {})]],
+         size=13, color=BLUE)  # fmt: skip
+    title(s, "Three public sources; two already stream into Google Cloud")
+    sources = [
+        ("EIA-930", "U.S. Energy Information Administration · public domain", EIA_LIVE, [
+            ("Has", "hourly demand and day-ahead demand forecast for every balancing authority (BA)"),
+            ("History", f"Jul 2015 → now, 3.7 GB of CSV; {S['eia_rows'] / 1000:.0f}K BA-hours "
+                        f"profiled across {S['eia_bas']} BAs"),
+            ("Live", f"API v2 every hour: {live_bas} BAs + {len(EIA_REGIONS)} regional totals, "
+                     "last 48 h re-read"),
+            ("Handled", f"{S['eia_demand_null_pct']:.1f}% blank demand cells; values revised "
+                        "after posting, so we upsert"),
+        ]),
+        ("NYISO", "New York ISO · academic use, no redistribution", True, [
+            ("Has", "5-min load by zone, real-time and day-ahead prices (15 zones, 748 nodes), "
+                    "day-ahead load forecast"),
+            ("History", "monthly archives since 2005: ~63 GB raw, ~1 B node-price rows "
+                        "(our volume path)"),
+            ("Live", f"5 files polled every 5 min; load posts ~{lag_min} min behind real time"),
+            ("Handled", "look-ahead prices revised later, DST repeated hour, ~292 timestamps "
+                        "a day"),
+        ]),
+        ("Weather", "Open-Meteo (CC BY 4.0) · NWS · Census", False, [
+            ("Has", "hourly temperature: actual (ERA5) and as forecast the day before"),
+            ("History", "ERA5 actuals; archived weather forecasts from 2021"),
+            ("Live", "NWS station observations, Open-Meteo forecast refresh"),
+            ("Join", "weather points → BA, weighted by Census city population (answers Q2: why)"),
+        ]),
+    ]  # fmt: skip
+    cw, gap = 3.95, 0.14
+    for i, (name, owner, live, rows) in enumerate(sources):
+        source_card(s, 0.6 + i * (cw + gap), 1.45, cw, 3.85, name, owner, live, rows)
+    box(s, 0.6, 5.45, 12.13, 1.42, fill=NAVY)
+    text(s, 0.85, 5.55, 7.9, 1.25,
+         [[("Running in Google Cloud now", {"bold": True, "color": AMBER, "size": 15})],
+          "Cloud Scheduler → Cloud Run poller (Docker, built from GitHub, CI on every push) → "
+          "Cloud Storage, raw + JSONL under content-hash names → one Pub/Sub event per new file. "
+          "Re-runs never duplicate."],
+         size=13, color=WHITE, space_after=4)  # fmt: skip
+    for i, (big, label) in enumerate(
+        [(str(runs), "runs"), (str(failed), "failed"), (str(ST["gcs_raw_objects"]), "files")]
+    ):
+        x = 9.0 + i * 1.22
+        text(s, x, 5.58, 1.15, 0.7, big, size=30, bold=True, color=AMBER, align=PP_ALIGN.CENTER)
+        text(s, x, 6.28, 1.15, 0.4, label, size=13, color=ICE, align=PP_ALIGN.CENTER)
+    s.notes_slide.notes_text_frame.text = (
+        "We are Team 5, GridWatch: we measure when, where and in what weather day-ahead demand "
+        "forecasts miss. We use three public sources. EIA-930 gives hourly demand and the "
+        "day-ahead forecast for every balancing authority since 2015. NYISO adds five-minute load "
+        "and prices for New York back to 2005, about a billion rows, which is our volume path. "
+        "Weather explains the misses. Two of the three already stream in Google Cloud: Cloud "
+        "Scheduler runs our Docker pollers, which land files in Cloud Storage and announce them "
+        f"on Pub/Sub. {runs} runs so far, {failed} failed."
+    )
+    footer(s, 1)
 
     # ---------------------------------------------------------- 2. data model
     s = prs.slides.add_slide(blank)
@@ -246,23 +282,15 @@ def build() -> Presentation:
         ("FACT_STREAM_RUN", "1 poll run × dataset",
          "records, bytes, lag, status", "evidence"),
     ]  # fmt: skip
-    for (name, desc, scd2), y in zip(dims_l, col_y, strict=True):
-        box(s, 0.6, y, 3.35, h, fill=CARD)
-        text(s, 0.8, y + 0.1, 2.4, 0.4, name, size=14, bold=True)
-        text(s, 0.8, y + 0.45, 3.05, 0.5, desc, size=12, color=GREY)
-        if scd2:
-            b = box(s, 3.15, y + 0.12, 0.65, 0.3, fill=AMBER)
-            text(s, 3.15, y + 0.12, 0.65, 0.3, "SCD2", size=11, bold=True, align=PP_ALIGN.CENTER,
-                 anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
-            del b
-    for (name, desc, scd2), y in zip(dims_r, col_y, strict=True):
-        box(s, 9.38, y, 3.35, h, fill=CARD)
-        text(s, 9.58, y + 0.1, 2.4, 0.4, name, size=14, bold=True)
-        text(s, 9.58, y + 0.45, 3.05, 0.5, desc, size=12, color=GREY)
-        if scd2:
-            box(s, 11.93, y + 0.12, 0.65, 0.3, fill=AMBER)
-            text(s, 11.93, y + 0.12, 0.65, 0.3, "SCD2", size=11, bold=True, align=PP_ALIGN.CENTER,
-                 anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
+    for x, dims in ((0.6, dims_l), (9.38, dims_r)):
+        for (name, desc, scd2), y in zip(dims, col_y, strict=True):
+            box(s, x, y, 3.35, h, fill=CARD)
+            text(s, x + 0.2, y + 0.1, 2.4, 0.4, name, size=14, bold=True)
+            text(s, x + 0.2, y + 0.45, 3.05, 0.5, desc, size=12, color=GREY)
+            if scd2:
+                box(s, x + 2.55, y + 0.12, 0.65, 0.3, fill=AMBER)
+                text(s, x + 2.55, y + 0.12, 0.65, 0.3, "SCD2", size=11, bold=True,
+                     align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
     for (name, grain, measures, q), y in zip(facts, col_y, strict=True):
         box(s, 4.3, y, 4.73, h, fill=NAVY)
         text(s, 4.5, y + 0.08, 3.3, 0.4, name, size=15, bold=True, color=WHITE)
@@ -283,111 +311,25 @@ def build() -> Presentation:
         size=14, space_after=4,
     )  # fmt: skip
     s.notes_slide.notes_text_frame.text = (
-        "Our data model has one fact per question. The core is FACT_BA_HOUR: one balancing "
-        "authority for one hour. That is the finest grain at which EIA publishes both demand and the day-ahead "
-        "forecast, and weather joins at the hour; it answers Q1 and Q2. "
-        "New York gets a zone-hour fact with prices for Q3 and the live check in Q4, and the "
-        "billion-row node-price fact is the volume path. SCD2 is where history matters: operators "
-        "change footprint and reporting, price nodes are added and retired, and the "
-        "population weights that map weather to each operator change with every Census estimate."
+        "Our data model has one fact per question. The core is FACT_BA_HOUR, one balancing "
+        "authority for one hour: the finest grain at which EIA publishes both demand and the "
+        "forecast, and where weather joins. It answers Q1 and Q2. New York gets a zone-hour fact "
+        "with prices, and the billion-row node-price fact is the volume path. SCD2 covers what "
+        "changes over time: operator footprints, price nodes, and the population weights that "
+        "map weather to each operator."
     )
     footer(s, 2)
 
-    # ---------------------------------------------------------- 3. built so far
+    # ---------------------------------------------------------- 3. first results + plan
     s = prs.slides.add_slide(blank)
     bg(s, WHITE)
-    title(
-        s,
-        "Built so far: both live streams run in the cloud"
-        if EIA_LIVE
-        else "Built so far: the NYISO stream runs in the cloud every 5 minutes",
-    )
-    steps = [
-        ("NYISO + EIA-930", "5 NYISO files · EIA API v2, all BAs", "done")
-        if EIA_LIVE
-        else ("NYISO feeds", "5 datasets, Eastern-time file dates", "done"),
-        ("Cloud Scheduler", "NYISO every 5 min · EIA hourly", "done")
-        if EIA_LIVE
-        else ("Cloud Scheduler", "every 5 min, own service account", "done"),
-        ("Cloud Run job", "Docker poller: retries, 304, validation", "done"),
-        ("GCS + Pub/Sub", "raw + JSONL by content hash; file events", "done"),
-        ("Databricks", "Volume, Auto Loader, availableNow MERGE", "next"),
-        ("Snowflake + serve", "star schema, Streamlit, Claude MCP", "next"),
-    ]
-    x0, w, gap, y = 0.6, 1.9, 0.14, 1.6
-    for i, (name, sub, st) in enumerate(steps):
-        x = x0 + i * (w + gap)
-        done = st == "done"
-        box(s, x, y, w, 1.25, fill=NAVY if done else WHITE, line=None if done else BLUE,
-            dash=not done)  # fmt: skip
-        text(s, x + 0.15, y + 0.12, w - 0.3, 0.6, name, size=14, bold=True,
-             color=WHITE if done else NAVY)  # fmt: skip
-        text(s, x + 0.15, y + 0.62, w - 0.3, 0.6, sub, size=11, color=ICE if done else GREY)
-    text(
-        s, 0.6, 2.95, 12, 0.35,
-        [[("■ ", {"color": NAVY}), ("running in GCP now, deployed from GitHub; CI on every push     ", {}),
-          ("□ ", {"color": BLUE}), ("next", {})]],
-        size=12, color=GREY,
-    )  # fmt: skip
-    lag_min = round(ST["pal_lag_seconds_median"] / 60)
-    cards = [
-        (f"{ST['executions_succeeded'] + ST.get('eia_executions_succeeded', 0)} runs",
-         f"Cloud Run executions (NYISO + EIA) succeeded since "
-         f"{et_time(ST['first_execution_utc'])}, {ST['executions_failed']} failed"),
-        (f"{ST['gcs_raw_objects']} files",
-         f"raw file versions landed in Cloud Storage, each announced once on Pub/Sub "
-         f"({ST.get('events_published_total', ST['events_published'])} events)"),
-        (f"~{lag_min} min",
-         "median lag of NYISO 5-min load behind real time, measured by the stream itself"),
-        # Respondents include EIA's regional totals (verified on a landed batch: all present).
-        (f"{ST['eia_respondents_max'] - len(EIA_REGIONS)} BAs",
-         f"+ {len(EIA_REGIONS)} regional totals in every hourly EIA-930 pull "
-         f"({fmt_int(ST['eia_records_last'] or 0)} rows, 48 h lookback re-reads revisions)")
-        if EIA_LIVE else
-        (f"{N_TESTS} tests",
-         "DST end, header drift, retries, crash between writes, publish-once; ruff + pytest "
-         "in GitHub Actions"),
-    ]  # fmt: skip
-    cw, ch = 2.92, 2.35
-    for i, (big, label) in enumerate(cards):
-        x = 0.6 + i * (cw + 0.14)
-        box(s, x, 3.5, cw, ch, fill=CARD)
-        text(s, x + 0.22, 3.62, cw - 0.4, 0.8, big, size=32, bold=True, color=BLUE)
-        text(s, x + 0.22, 4.45, cw - 0.4, 1.35, label, size=14)
-    text(
-        s, 0.6, 6.12, 12.1, 0.8,
-        [[("Safe to re-run  ", {"bold": True, "color": BLUE}),
-          ("unchanged files return HTTP 304 and the same bytes always get the same name, so retries "
-           f"never duplicate; {N_TESTS} tests in CI. Replay: "
-           f"{S['pal_files']} days of archived NYISO load "
-           f"({fmt_int(S['pal_rows'])} rows) through the same parser, {S['pal_bad_rows']} bad rows, "
-           f"{S['pal_duplicate_keys']} duplicate keys, DST day resolved.", {})]],
-        size=14,
-    )  # fmt: skip
-    s.notes_slide.notes_text_frame.text = (
-        "What we have built: our live streams run in Google Cloud. Cloud Scheduler starts a "
-        "Cloud Run job every five minutes for NYISO, and every hour for EIA-930 when it is "
-        "live; the job is our Docker poller, built from the GitHub "
-        "repo, with CI running lint and tests on every push. Each run fetches five NYISO datasets "
-        "using Eastern-time file dates, retries with backoff, and lands both the raw bytes and "
-        "normalized JSON in Cloud Storage under content-hash names, then announces each new file "
-        "on Pub/Sub exactly once. That makes every re-run safe: an unchanged file is a 304, and "
-        "the same bytes always map to the same name. The stream measures itself: load posts "
-        "about " + str(lag_min) + " minutes behind real time. Next is the Databricks side: the "
-        "volume, Auto Loader and the availableNow MERGE into Silver."
-    )
-    footer(s, 3)
-
-    # ---------------------------------------------------------- 4. what the data shows
-    s = prs.slides.add_slide(blank)
-    bg(s, WHITE)
-    title(s, "Zones miss up to 3× the system; some misses are data errors")
+    title(s, "Zones miss up to 3× the system; the lakehouse is next")
     order = sorted(zone_mape, key=zone_mape.get)
     cd = CategoryChartData()
     cd.categories = [ZONE_NAMES.get(z, z) for z in order]
     cd.add_series("Day-ahead MAPE %", [zone_mape[z] for z in order])
     gf = s.shapes.add_chart(
-        XL_CHART_TYPE.BAR_CLUSTERED, Inches(0.5), Inches(1.45), Inches(6.4), Inches(4.7), cd
+        XL_CHART_TYPE.BAR_CLUSTERED, Inches(0.45), Inches(1.4), Inches(6.3), Inches(5.5), cd
     )
     ch = gf.chart
     ch.has_legend = False
@@ -409,97 +351,60 @@ def build() -> Presentation:
         pt.format.fill.solid()
         pt.format.fill.fore_color.rgb = AMBER if z == "NYISO" else BLUE
     ca, va = ch.category_axis, ch.value_axis
-    ca.tick_labels.font.size, ca.tick_labels.font.color.rgb, ca.tick_labels.font.name = (
-        Pt(11),
-        GREY,
-        FONT,
-    )
+    ca.tick_labels.font.size, ca.tick_labels.font.color.rgb = Pt(11), GREY
+    ca.tick_labels.font.name = FONT
     ca.format.line.color.rgb = ICE
     va.visible = False
     va.has_major_gridlines = False
     va.maximum_scale = max(zone_mape.values()) * 1.18
     va.minimum_scale = 0
 
+    rx, rw = 7.05, 5.68
+    text(s, rx, 1.42, rw, 0.4, "First results from real data", size=16, bold=True, color=BLUE)
     findings = [
         (f"{sys_mape:.1f}% vs {zone_mape[worst_zone]:.1f}%",
-         f"NYISO-wide error vs {ZONE_NAMES[worst_zone]}: zone misses cancel out in the total. "
-         f"The forecast runs low (bias {S['system_bias_pct']:.1f}%), and EIA shows it low in all "
-         "17 months we checked."),
+         f"NYISO total vs {ZONE_NAMES[worst_zone]}: zone misses cancel in the total, so alerts "
+         "belong at the zone"),
         (f"{n_suspect} BAs",
-         "show a persistent forecast bias above 10% (FPC −24% every month, PSEI drifting to −60%). "
-         "That is reporting, not forecasting: flagged and kept out of the Q1 ranking."),
+         "with >10% bias every month are reporting errors, not forecasts: flagged, not ranked"),
         (f"{S['crosscheck_actual_diff_pct_median']:+.2f}%",
-         f"median gap between EIA's NYIS and NYISO's own load over {fmt_int(S['crosscheck_hours'])} "
-         "hours; forecasts identical. The join keys and hour alignment are proven."),
+         f"EIA's NYIS vs NYISO's own load over {fmt_int(S['crosscheck_hours'])} h: join keys "
+         "and hours line up"),
     ]  # fmt: skip
     for i, (big, label) in enumerate(findings):
-        y = 1.5 + i * 1.55
-        box(s, 7.2, y, 5.53, 1.4, fill=CARD)
-        text(s, 7.42, y, 1.95, 1.4, big, size=24 if len(big) > 7 else 28, bold=True, color=BLUE,
+        y = 1.85 + i * 0.78
+        box(s, rx, y, rw, 0.68, fill=CARD)
+        text(s, rx + 0.15, y, 1.95, 0.68, big, size=18, bold=True, color=BLUE,
              anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
-        text(s, 9.4, y, 3.2, 1.4, label, size=12, anchor=MSO_ANCHOR.MIDDLE)
-    text(
-        s, 0.6, 6.3, 12.1, 0.6,
-        [[("EDA  ", {"bold": True, "color": BLUE}),
-          (f"EIA-930: {S['eia_demand_null_pct']:.1f}% blank demand cells, "
-           f"{fmt_int(S['eia_outlier_rows_gt50pct'])} hourly outliers (>50% off), "
-           f"median BA error {S['eia_median_ba_mape_pct']:.1f}% across {S['eia_ranked_bas']} BAs. "
-           "NYISO: ~292 timestamps/day = 288 on-grid + off-grid dispatch readings.", {})]],
-        size=13,
-    )  # fmt: skip
-    s.notes_slide.notes_text_frame.text = (
-        "What the data shows so far. First, New York's day-ahead forecast misses by 2.8 percent "
-        "system-wide, but by up to 9 percent in individual zones like Mohawk Valley: zone errors "
-        "cancel in the total, so the zone is the right level for alerts. The forecast also runs "
-        "low in all 17 months of EIA data we checked. Second, a surprise: six operators look terrible "
-        "only because their forecast and demand describe different footprints or reporting broke, "
-        "so we flag them instead of ranking them. Third, EIA's copy of New York matches NYISO's "
-        "own feed to within 0.05 percent, which proves our keys and hour alignment."
-    )
-    footer(s, 4)
-
-    # ---------------------------------------------------------- 5. not working / plan
-    s = prs.slides.add_slide(blank)
-    bg(s, NAVY)
-    title(s, "Not working yet, and the plan to December 11", color=WHITE)
-    text(s, 0.6, 1.5, 4.3, 0.5, "Not working yet", size=22, bold=True, color=AMBER)
-    text(
-        s, 0.6, 2.05, 4.3, 4.6,
-        [
-            "Databricks side not built yet: Volume upload, Auto Loader, Silver MERGE",
-            *([] if EIA_LIVE else ["EIA live API poller not started (API key pending)"]),
-            "Cloud SQL reference data and the Snowflake star are designed, not loaded",
-            "Weather not joined yet, so Q2 (why) is still open",
-            "To confirm: NYISO interval convention (pal starts 00:00, prices 00:05)",
-        ],
-        size=16, color=WHITE, space_after=14,
-    )  # fmt: skip
+        text(s, rx + 2.1, y, rw - 2.25, 0.68, label, size=11.5, anchor=MSO_ANCHOR.MIDDLE)
+    text(s, rx, 4.28, rw, 0.4, "Not built yet, and the plan to Dec 11", size=16, bold=True,
+         color=BLUE)  # fmt: skip
     plan = [
-        ("Nov 18 – 25", "Databricks volume + Auto Loader, availableNow MERGE to Silver · "
-         + ("history backfill to GCS (NYISO since 2005, EIA-930 since 2015)" if EIA_LIVE else
-            "EIA API poller on the same Cloud Run pattern · history backfill to GCS")),
-        ("Nov 26 – Dec 4", "Gold error metrics and rolling norms · Cloud SQL SCD2 reference · "
-         "Snowflake star loads with reconciliation · weather join (Q2)"),
-        ("Dec 5 – 11", "Streamlit + Claude over MCP · live alert panel (Q4) · record the demo, "
-         "export evidence, tear down · Q3 nodal cost if time allows"),
+        ("Nov 18 – 25", "Databricks volume + Auto Loader, availableNow MERGE into Silver; "
+                        "history backfill to GCS"),
+        ("Nov 26 – Dec 4", "Gold metrics, Cloud SQL SCD2, Snowflake star with reconciliation, "
+                           "weather join (Q2)"),
+        ("Dec 5 – 11", "Streamlit + Claude over MCP, live alert panel (Q4), record and tear "
+                       "down; Q3 is the trim"),
     ]  # fmt: skip
     for i, (when, what) in enumerate(plan):
-        y = 1.5 + i * 1.72
-        box(s, 5.3, y, 7.43, 1.52, fill=NAVY_CARD, line=NAVY_LINE)
-        text(s, 5.55, y, 2.0, 1.52, when, size=20, bold=True, color=AMBER, anchor=MSO_ANCHOR.MIDDLE)
-        text(s, 7.6, y, 4.95, 1.52, what, size=14, color=WHITE, anchor=MSO_ANCHOR.MIDDLE)
+        y = 4.72 + i * 0.73
+        box(s, rx, y, rw, 0.64, fill=NAVY)
+        text(s, rx + 0.15, y, 1.55, 0.64, when, size=13, bold=True, color=AMBER,
+             anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
+        text(s, rx + 1.7, y, rw - 1.85, 0.64, what, size=11.5, color=WHITE,
+             anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
     s.notes_slide.notes_text_frame.text = (
-        "What is not working yet: the Databricks side of the stream is not built, the reference "
-        "data and the Snowflake star are designed but not loaded, and without weather we cannot "
-        "answer the why question. The plan: this week the Databricks volume, Auto Loader and the "
-        "availableNow MERGE into Silver, and the history backfill. Then Gold, the SCD2 reference "
-        "data and the "
-        "Snowflake star with "
-        "reconciliation. The last week is serving, the live alert panel, and recording the demo "
-        "before we tear everything down. The nodal cost question, Q3, is the piece we trim if "
-        "time runs short. Thank you."
+        f"First results from real data. New York's forecast misses {sys_mape:.1f} percent "
+        f"system-wide but up to {zone_mape[worst_zone]:.0f} percent in "
+        f"{ZONE_NAMES[worst_zone]}: zone errors cancel in the total, so alerts belong at the "
+        f"zone. A surprise: {n_suspect} operators look terrible only because of reporting errors, "
+        "so we flag them instead of ranking them. And EIA's copy of New York matches NYISO's own "
+        f"load within {abs(S['crosscheck_actual_diff_pct_median']):.2f} percent, which proves our "
+        "join keys. Next: the Databricks stream into Silver this week, then the warehouse and "
+        "weather, and the live alert panel by December 11. Thank you."
     )
-    footer(s, 5, dark=True)
+    footer(s, 3)
     return prs
 
 

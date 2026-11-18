@@ -36,3 +36,10 @@ docs/evidence/**/crosscheck_*.csv
 
 # Account-specific GCP IDs (project, folder, billing account)
 tools/gcp/config.local.ps1
+
+# Reports and slide decks stay local (GitHub holds code and operations only);
+# regenerate with tools/refresh_checkin.ps1
+docs/checkin/
+*.pptx
+*.pdf
+~$*
