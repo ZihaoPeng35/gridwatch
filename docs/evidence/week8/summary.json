@@ -1,0 +1,118 @@
+{
+  "generated_at_utc": "2026-11-18T01:21:24+00:00",
+  "pal_files": 48,
+  "isolf_files": 49,
+  "pal_rows": 153439,
+  "pal_zones": 11,
+  "pal_null_values": 0,
+  "pal_duplicate_keys": 0,
+  "pal_off_5min_grid_rows": 1793,
+  "pal_bad_rows": 0,
+  "pal_timestamps_per_day": {
+    "count": 48.0,
+    "mean": 290.6,
+    "std": 7.2,
+    "min": 247.0,
+    "25%": 288.0,
+    "50%": 290.0,
+    "75%": 294.0,
+    "max": 300.0
+  },
+  "pal_dst_day_timestamps": 300,
+  "isolf_rows": 84744,
+  "joined_zone_hours": 13800,
+  "date_range_utc": [
+    "2026-10-01 04:00:00+00:00",
+    "2026-11-18 01:00:00+00:00"
+  ],
+  "system_mape_pct": 2.77,
+  "system_bias_pct": -2.61,
+  "system_hours_over_5pct": 137,
+  "system_hours": 1150,
+  "worst_system_hours": [
+    {
+      "hour_utc": "2026-10-25 12:00:00+00:00",
+      "forecast_mw": 12830,
+      "actual_mw": 14221,
+      "ape_pct": 9.8
+    },
+    {
+      "hour_utc": "2026-10-25 13:00:00+00:00",
+      "forecast_mw": 11745,
+      "actual_mw": 13006,
+      "ape_pct": 9.7
+    },
+    {
+      "hour_utc": "2026-10-25 15:00:00+00:00",
+      "forecast_mw": 10616,
+      "actual_mw": 11728,
+      "ape_pct": 9.5
+    },
+    {
+      "hour_utc": "2026-10-17 15:00:00+00:00",
+      "forecast_mw": 12281,
+      "actual_mw": 13563,
+      "ape_pct": 9.5
+    },
+    {
+      "hour_utc": "2026-10-25 14:00:00+00:00",
+      "forecast_mw": 10961,
+      "actual_mw": 12088,
+      "ape_pct": 9.3
+    }
+  ],
+  "eia_files": [
+    "EIA930_BALANCE_2025_Jul_Dec.csv",
+    "EIA930_BALANCE_2026_Jan_Jun.csv",
+    "EIA930_BALANCE_2026_Jul_Dec.csv"
+  ],
+  "eia_rows": 729291,
+  "eia_bas": 63,
+  "eia_bas_with_forecast": 55,
+  "eia_date_range_utc": [
+    "2025-07-01 05:00:00+00:00",
+    "2026-11-18 08:00:00+00:00"
+  ],
+  "eia_duplicate_keys": 0,
+  "eia_demand_null_pct": 12.57,
+  "eia_forecast_null_pct": 12.55,
+  "eia_nonpositive_demand_rows": 351,
+  "eia_outlier_rows_gt50pct": 12319,
+  "eia_valid_pairs": 622617,
+  "eia_dq_suspect_bas": {
+    "FMPP": -11.2,
+    "FPC": -23.6,
+    "GVL": -10.9,
+    "PSCO": -16.7,
+    "PSEI": -29.5,
+    "WACM": -13.3
+  },
+  "eia_ranked_bas": 48,
+  "eia_median_ba_mape_pct": 3.78,
+  "eia_worst5": {
+    "SPA": 19.67,
+    "WALC": 14.16,
+    "SEC": 13.39,
+    "WAUW": 12.78,
+    "SWPP": 10.04
+  },
+  "eia_best5": {
+    "ERCO": 1.96,
+    "BPAT": 1.83,
+    "AVA": 1.73,
+    "PGE": 1.56,
+    "SOCO": 1.27
+  },
+  "eia_nyis_mape_pct": 2.55,
+  "eia_season_median_mape_pct": {
+    "shoulder": 3.4,
+    "summer": 3.61,
+    "winter": 3.76
+  },
+  "eia_bas_worse_in_winter": 28,
+  "eia_bas_with_both_seasons": 47,
+  "crosscheck_hours": 1129,
+  "crosscheck_actual_diff_pct_median": -0.05,
+  "crosscheck_actual_absdiff_pct_p95": 1.11,
+  "crosscheck_forecast_absdiff_pct_median": 0.0
+}

@@ -15,6 +15,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
+# tools/week8_eda.py and tools/build_week8_deck.py
+eda = ["pandas>=2.2", "python-pptx>=1.0"]
 gcp = [
     "google-cloud-storage>=2.18",
     "google-cloud-pubsub>=2.23",
@@ -34,3 +36,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff.lint.per-file-ignores]
+# Slide copy reads better as whole sentences than wrapped string fragments.
+"tools/build_week8_deck.py" = ["E501"]
