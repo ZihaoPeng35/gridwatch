@@ -219,7 +219,7 @@ def make_publisher(topic: str | None) -> Publish | None:
     from ingest.gcp import PubSubPublisher
 
     pub = PubSubPublisher(topic)
-    return lambda event: pub.publish(event, source=SOURCE, dataset=event["dataset"])
+    return lambda event: pub.publish(event, source=event["source"], dataset=event["dataset"])
 
 
 def main(argv: list[str] | None = None) -> int:

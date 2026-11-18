@@ -1,0 +1,7 @@
+timestamp,execution,dataset,file_date,status,attempts,bytes,records,lookahead_records,duplicate_keys,bad_rows,max_actual_ts_utc,lag_seconds,published
+2026-11-18T01:43:23.336138Z,nyiso-poller-2kr2s,pal,2026-11-17,landed,1,147757,2783,0,0,0,2026-11-18T01:30:00Z,798.5,True
+2026-11-18T01:43:23.336144Z,nyiso-poller-2kr2s,realtime_zone,2026-11-17,landed,1,211738,3960,150,0,0,2026-11-18T01:40:00Z,198.5,True
+2026-11-18T01:43:23.336147Z,nyiso-poller-2kr2s,damlbmp_zone,2026-11-17,landed,1,16845,360,45,0,0,2026-11-18T01:00:00Z,2598.5,True
+2026-11-18T01:43:23.336149Z,nyiso-poller-2kr2s,damlbmp_zone,2026-11-18,landed,1,16831,360,360,0,0,,,True
+2026-11-18T01:43:23.336152Z,nyiso-poller-2kr2s,isolf,2026-11-17,landed,1,10838,1728,1476,0,0,2026-11-18T01:00:00Z,2598.5,True
+2026-11-18T01:43:23.336156Z,nyiso-poller-2kr2s,isolf,2026-11-18,landed,1,10833,1728,1728,0,0,,,True

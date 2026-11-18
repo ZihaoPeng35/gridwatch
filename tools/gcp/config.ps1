@@ -27,3 +27,10 @@ function Test-Gcloud {
     $null = & gcloud @args 2>$null
     return ($LASTEXITCODE -eq 0)
 }
+
+# EIA-930 stream (second Cloud Run job, same image, hourly)
+$EiaTopic        = "gridwatch-eia"
+$EiaSubscription = "gridwatch-eia-audit"
+$EiaJob          = "eia-poller"
+$EiaSchedule     = "eia-hourly"
+$EiaSecret       = "eia-api-key"

@@ -1,0 +1,33 @@
+{
+  "executions": 1,
+  "executions_succeeded": 1,
+  "executions_failed": 0,
+  "first_execution_utc": "2026-11-18T01:42:49.710402Z",
+  "last_execution_utc": "2026-11-18T01:42:49.710402Z",
+  "execution_seconds_median": 38.5,
+  "poll_results": 6,
+  "status_counts": {
+    "landed": 6
+  },
+  "status_by_dataset": {
+    "pal": {
+      "landed": 1
+    },
+    "realtime_zone": {
+      "landed": 1
+    },
+    "damlbmp_zone": {
+      "landed": 2
+    },
+    "isolf": {
+      "landed": 2
+    }
+  },
+  "events_published": 6,
+  "pal_versions_landed": 1,
+  "pal_lag_seconds_median": 798.5,
+  "pal_lag_seconds_max": 798.5,
+  "gcs_raw_objects": 6,
+  "gcs_normalized_objects": 6,
+  "gcs_bytes_total": 207742
+}

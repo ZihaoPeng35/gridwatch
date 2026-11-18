@@ -80,8 +80,12 @@ def fetch(
     timeout: tuple[float, float] = (5.0, 60.0),
     sleep: Callable[[float], None] = time.sleep,
     rng: Callable[[], float] = random.random,
+    display_url: str | None = None,
 ) -> FetchResult:
+    """GET with retries. Pass `display_url` when `url` carries a secret (API key): only the
+    display form ever reaches logs, errors and the returned result."""
     session = session or requests.Session()
+    shown = display_url or url
     headers = {"User-Agent": USER_AGENT}
     if if_modified_since:
         headers["If-Modified-Since"] = if_modified_since
@@ -91,19 +95,19 @@ def fetch(
         try:
             resp = session.get(url, headers=headers, timeout=timeout)
         except RETRY_EXCEPTIONS as exc:
-            last_problem = f"{type(exc).__name__}: {exc}"
+            last_problem = f"{type(exc).__name__}: {exc}".replace(url, shown)
             delay = backoff_delay(attempt, base=base_delay, cap=max_delay, rng=rng)
         else:
             code = resp.status_code
             last_modified = resp.headers.get("Last-Modified")
             if code == 200:
-                return FetchResult(url, "ok", code, resp.content, last_modified, attempt)
+                return FetchResult(shown, "ok", code, resp.content, last_modified, attempt)
             if code == 304:
-                return FetchResult(url, "not_modified", code, None, if_modified_since, attempt)
+                return FetchResult(shown, "not_modified", code, None, if_modified_since, attempt)
             if code == 404:
-                return FetchResult(url, "not_found", code, None, None, attempt)
+                return FetchResult(shown, "not_found", code, None, None, attempt)
             if code not in RETRY_STATUSES:
-                raise FetchError(f"GET {url} -> HTTP {code} (not retryable)")
+                raise FetchError(f"GET {shown} -> HTTP {code} (not retryable)")
             last_problem = f"HTTP {code}"
             hinted = parse_retry_after(resp.headers.get("Retry-After"))
             delay = (
@@ -115,7 +119,7 @@ def fetch(
         if attempt < max_attempts:
             log.warning(
                 "retrying %s after %s (attempt %d/%d, sleep %.1fs)",
-                url,
+                shown,
                 last_problem,
                 attempt,
                 max_attempts,
@@ -123,4 +127,4 @@ def fetch(
             )
             sleep(delay)
 
-    raise FetchError(f"GET {url} failed after {max_attempts} attempts: {last_problem}")
+    raise FetchError(f"GET {shown} failed after {max_attempts} attempts: {last_problem}")
