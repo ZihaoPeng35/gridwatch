@@ -12,7 +12,8 @@ try {
     $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
     if (-not $plain) { throw "empty key" }
     if (-not (Test-Gcloud secrets describe $EiaSecret)) {
-        Invoke-Gcloud secrets create $EiaSecret --replication-policy=automatic
+        # UChicago org policy (gcp.resourceLocations) forbids "global"; pin the secret to our region.
+        Invoke-Gcloud secrets create $EiaSecret --replication-policy=user-managed --locations=$Region
     }
     # stdin, not an argument: arguments show up in process listings and shell history.
     $plain | & gcloud secrets versions add $EiaSecret --data-file=-

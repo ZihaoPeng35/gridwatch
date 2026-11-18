@@ -25,6 +25,27 @@ def load_json(name: str):
     return json.loads(text) if text else []
 
 
+def summarize_eia() -> dict:
+    if not (RAW / "eia_logs.json").exists():
+        return {}
+    logs = [e.get("jsonPayload", {}) for e in load_json("eia_logs.json")]
+    execs = load_json("eia_executions.json") if (RAW / "eia_executions.json").exists() else []
+    ok = [p for p in logs if p.get("status") in ("landed", "unchanged")]
+    lags = [p["lag_seconds"] for p in ok if p.get("lag_seconds")]
+    return {
+        "eia_executions": len(execs),
+        "eia_executions_succeeded": sum(
+            1 for e in execs if (e.get("status", {}).get("succeededCount") or 0) >= 1
+        ),
+        "eia_runs_ok": len(ok),
+        "eia_status_counts": dict(Counter(p.get("status") for p in logs)),
+        "eia_respondents_max": max((p.get("respondents") or 0 for p in ok), default=0),
+        "eia_records_last": ok[0].get("records") if ok else None,
+        "eia_pages_last": ok[0].get("pages") if ok else None,
+        "eia_lag_seconds_median": round(statistics.median(lags), 1) if lags else None,
+    }
+
+
 def main() -> None:
     logs = load_json("poll_logs.json")
     execs = load_json("executions.json")
@@ -99,6 +120,7 @@ def main() -> None:
         "gcs_normalized_objects": len(norm_objs),
         "gcs_bytes_total": sum(o[0] for o in objects),
     }
+    summary.update(summarize_eia())
     (OUT / "stream_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
 

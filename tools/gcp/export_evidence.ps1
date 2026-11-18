@@ -13,6 +13,11 @@ $filter = "resource.type=`"cloud_run_job`" AND resource.labels.job_name=`"$Job`"
     Out-File -Encoding utf8 (Join-Path $out "poll_logs.json")
 & gcloud run jobs executions list --job=$Job --region=$Region --project=$Project --limit=1000 --format=json |
     Out-File -Encoding utf8 (Join-Path $out "executions.json")
+$eiaFilter = "resource.type=`"cloud_run_job`" AND resource.labels.job_name=`"$EiaJob`" AND jsonPayload.event=`"eia_poll`""
+& gcloud logging read $eiaFilter --project=$Project --freshness=$Freshness --limit=2000 --format=json |
+    Out-File -Encoding utf8 (Join-Path $out "eia_logs.json")
+& gcloud run jobs executions list --job=$EiaJob --region=$Region --project=$Project --limit=500 --format=json |
+    Out-File -Encoding utf8 (Join-Path $out "eia_executions.json")
 & gcloud storage ls --long --recursive "gs://$Bucket/bronze/**" |
     Out-File -Encoding utf8 (Join-Path $out "objects.txt")
 & gcloud pubsub subscriptions pull $Subscription --project=$Project --limit=10 --format=json |

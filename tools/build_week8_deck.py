@@ -39,6 +39,7 @@ FONT = "Calibri"
 
 S = json.loads((EV / "summary.json").read_text())
 ST = json.loads((EV / "stream_summary.json").read_text())  # from the live GCP stream
+EIA_LIVE = bool(ST.get("eia_runs_ok"))
 
 
 def et_time(iso_utc: str) -> str:
@@ -172,8 +173,14 @@ def build() -> Presentation:
     text(
         s, 0.6, 2.95, 6.4, 2.4,
         [
-            "The NYISO stream runs in Google Cloud: Cloud Scheduler starts a Cloud Run job every "
-            "5 minutes that lands files in Cloud Storage and announces them on Pub/Sub.",
+            (
+                "Both live streams run in Google Cloud: Cloud Scheduler starts Cloud Run jobs "
+                "(NYISO every 5 min, EIA-930 hourly) that land files in Cloud Storage and "
+                "announce them on Pub/Sub."
+                if EIA_LIVE
+                else "The NYISO stream runs in Google Cloud: Cloud Scheduler starts a Cloud Run "
+                "job every 5 minutes that lands files in Cloud Storage and announces them on Pub/Sub."
+            ),
             "The data model is drafted at a grain we can defend: one BA × one hour.",
             "First EDA ran on real data: 7 weeks of NYISO through our own parser, and "
             "16 months of EIA-930.",
@@ -281,10 +288,19 @@ def build() -> Presentation:
     # ---------------------------------------------------------- 3. built so far
     s = prs.slides.add_slide(blank)
     bg(s, WHITE)
-    title(s, "Built so far: the NYISO stream runs in the cloud every 5 minutes")
+    title(
+        s,
+        "Built so far: both live streams run in the cloud"
+        if EIA_LIVE
+        else "Built so far: the NYISO stream runs in the cloud every 5 minutes",
+    )
     steps = [
-        ("NYISO feeds", "5 datasets, Eastern-time file dates", "done"),
-        ("Cloud Scheduler", "every 5 min, own service account", "done"),
+        ("NYISO + EIA-930", "5 NYISO files · EIA API v2, all BAs", "done")
+        if EIA_LIVE
+        else ("NYISO feeds", "5 datasets, Eastern-time file dates", "done"),
+        ("Cloud Scheduler", "NYISO every 5 min · EIA hourly", "done")
+        if EIA_LIVE
+        else ("Cloud Scheduler", "every 5 min, own service account", "done"),
         ("Cloud Run job", "Docker poller: retries, 304, validation", "done"),
         ("GCS + Pub/Sub", "raw + JSONL by content hash; file events", "done"),
         ("Databricks", "Volume, Auto Loader, availableNow MERGE", "next"),
@@ -315,7 +331,11 @@ def build() -> Presentation:
          f"({ST['events_published']} events)"),
         (f"~{lag_min} min",
          "median lag of NYISO 5-min load behind real time, measured by the stream itself"),
-        ("42 tests",
+        (f"{ST['eia_respondents_max']} BAs",
+         f"in every hourly EIA-930 pull ({fmt_int(ST['eia_records_last'] or 0)} rows, 48 h "
+         "lookback so revised values are re-read)")
+        if EIA_LIVE else
+        ("48 tests",
          "DST end, header drift, retries, crash between writes, publish-once; ruff + pytest "
          "in GitHub Actions"),
     ]  # fmt: skip
@@ -329,14 +349,16 @@ def build() -> Presentation:
         s, 0.6, 6.12, 12.1, 0.8,
         [[("Safe to re-run  ", {"bold": True, "color": BLUE}),
           ("unchanged files return HTTP 304 and the same bytes always get the same name, so retries "
-           f"never duplicate. Replay: {S['pal_files']} days of archived NYISO load "
+           "never duplicate; 48 tests in CI. Replay: "
+           f"{S['pal_files']} days of archived NYISO load "
            f"({fmt_int(S['pal_rows'])} rows) through the same parser, {S['pal_bad_rows']} bad rows, "
            f"{S['pal_duplicate_keys']} duplicate keys, DST day resolved.", {})]],
         size=14,
     )  # fmt: skip
     s.notes_slide.notes_text_frame.text = (
-        "What we have built: the NYISO stream runs in Google Cloud. Cloud Scheduler starts a "
-        "Cloud Run job every five minutes; the job is our Docker poller, built from the GitHub "
+        "What we have built: our live streams run in Google Cloud. Cloud Scheduler starts a "
+        "Cloud Run job every five minutes for NYISO, and every hour for EIA-930 when it is "
+        "live; the job is our Docker poller, built from the GitHub "
         "repo, with CI running lint and tests on every push. Each run fetches five NYISO datasets "
         "using Eastern-time file dates, retries with backoff, and lands both the raw bytes and "
         "normalized JSON in Cloud Storage under content-hash names, then announces each new file "
@@ -436,7 +458,8 @@ def build() -> Presentation:
         s, 0.6, 2.05, 4.3, 4.6,
         [
             "Databricks side not built yet: Volume upload, Auto Loader, Silver MERGE",
-            "EIA live API poller not started (API key pending)",
+            *([] if EIA_LIVE else ["EIA live API poller not started (API key pending)"]),
+            "Cloud SQL reference data and the Snowflake star are designed, not loaded",
             "Weather not joined yet, so Q2 (why) is still open",
             "To confirm: NYISO interval convention (pal starts 00:00, prices 00:05)",
         ],
@@ -444,8 +467,9 @@ def build() -> Presentation:
     )  # fmt: skip
     plan = [
         ("Nov 18 – 25", "Databricks volume + Auto Loader, availableNow MERGE to Silver · "
-         "EIA API poller on the same Cloud Run pattern · history backfill to GCS"),
-        ("Nov 26 – Dec 4", "Auto Loader + availableNow MERGE to Silver/Gold · Cloud SQL SCD2 · "
+         + ("history backfill to GCS (NYISO since 2005, EIA-930 since 2015)" if EIA_LIVE else
+            "EIA API poller on the same Cloud Run pattern · history backfill to GCS")),
+        ("Nov 26 – Dec 4", "Gold error metrics and rolling norms · Cloud SQL SCD2 reference · "
          "Snowflake star loads with reconciliation · weather join (Q2)"),
         ("Dec 5 – 11", "Streamlit + Claude over MCP · live alert panel (Q4) · record the demo, "
          "export evidence, tear down · Q3 nodal cost if time allows"),
@@ -456,10 +480,11 @@ def build() -> Presentation:
         text(s, 5.55, y, 2.0, 1.52, when, size=20, bold=True, color=AMBER, anchor=MSO_ANCHOR.MIDDLE)
         text(s, 7.6, y, 4.95, 1.52, what, size=14, color=WHITE, anchor=MSO_ANCHOR.MIDDLE)
     s.notes_slide.notes_text_frame.text = (
-        "What is not working yet: the Databricks side of the stream is not built, the EIA live "
-        "poller is not started, and without weather we cannot answer the why question. The plan: "
-        "this week the Databricks volume, Auto Loader and the availableNow MERGE into Silver, plus "
-        "the EIA poller on the same Cloud Run pattern. Then Gold, the SCD2 reference data and the "
+        "What is not working yet: the Databricks side of the stream is not built, the reference "
+        "data and the Snowflake star are designed but not loaded, and without weather we cannot "
+        "answer the why question. The plan: this week the Databricks volume, Auto Loader and the "
+        "availableNow MERGE into Silver, and the history backfill. Then Gold, the SCD2 reference "
+        "data and the "
         "Snowflake star with "
         "reconciliation. The last week is serving, the live alert panel, and recording the demo "
         "before we tear everything down. The nodal cost question, Q3, is the piece we trim if "
