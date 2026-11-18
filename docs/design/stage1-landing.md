@@ -1,4 +1,6 @@
-# Stage 1 landing design (proposal, awaiting Edgar's decision)
+# Stage 1 landing design
+
+**Decision (Edgar, 2026-11-17): option A.** The poller writes GCS, then the Databricks Volume, then publishes one small event message to Pub/Sub. Option C stays as a possible later upgrade.
 
 Open question from `CLAUDE.md`: does the poller write GCS + Databricks Volume + Pub/Sub
 itself, or publish to Pub/Sub and let a Pub/Sub Cloud Storage subscription land files?
