@@ -4,6 +4,14 @@ land what changed, and print one JSON metrics line per (dataset, date).
 Designed to run as a Cloud Run job every ~5 minutes, but works the same locally:
 
     python -m ingest.nyiso_poller --sink local:data/landing
+    python -m ingest.nyiso_poller --sink gcs:<bucket> --publish projects/<p>/topics/<t>
+
+Defaults can come from env vars (Cloud Run): GRIDWATCH_SINK, GRIDWATCH_TOPIC,
+GRIDWATCH_DATASETS.
+
+Event stream: after a file version is fully landed, one small JSON event goes to
+Pub/Sub. A `_published/...` marker makes this at-least-once without re-sending on
+every run; consumers dedupe on `digest`.
 
 Failure isolation: one dataset failing does not stop the others; the process exits
 non-zero at the end so the scheduler/job shows the failure and alerting can fire.
@@ -14,7 +22,9 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 
@@ -28,13 +38,14 @@ log = logging.getLogger("gridwatch.nyiso")
 
 DEFAULT_DATASETS = ("pal", "realtime_zone", "damlbmp_zone", "isolf")
 SOURCE = "nyiso"
+FAILED = ("error", "header_drift", "publish_error")
 
 
 @dataclass
 class DatasetRun:
     dataset: str
     file_date: str
-    status: str  # landed | unchanged | not_modified | not_published | header_drift | error
+    status: str  # landed|unchanged|not_modified|not_published|header_drift|publish_error|error
     url: str
     attempts: int = 0
     bytes: int = 0
@@ -47,6 +58,7 @@ class DatasetRun:
     bad_rows: int = 0
     max_actual_ts_utc: str | None = None
     lag_seconds: float | None = None  # wall clock minus newest non-look-ahead interval
+    published: bool = False
     error: str | None = None
 
 
@@ -121,12 +133,48 @@ def poll_one(
     return run
 
 
+Publish = Callable[[dict], object]
+
+
+def landed_event(run: DatasetRun, sink: landing.Sink, now: datetime) -> dict:
+    d = date.fromisoformat(run.file_date)
+    uri = getattr(sink, "uri", lambda path: path)
+    return {
+        "event": "file_landed",
+        "source": SOURCE,
+        "dataset": run.dataset,
+        "file_date": run.file_date,
+        "digest": run.digest,
+        "raw_uri": uri(landing.raw_path(SOURCE, run.dataset, d, run.digest)),
+        "normalized_uri": uri(landing.normalized_path(SOURCE, run.dataset, d, run.digest)),
+        "records": run.records,
+        "lookahead_records": run.lookahead_records,
+        "max_actual_ts_utc": run.max_actual_ts_utc,
+        "lag_seconds": run.lag_seconds,
+        "published_at_utc": iso_z(now),
+    }
+
+
+def publish_if_needed(run: DatasetRun, sink: landing.Sink, publish: Publish, now: datetime) -> None:
+    if not run.digest or run.status not in ("landed", "unchanged"):
+        return
+    marker = landing.published_path(
+        SOURCE, run.dataset, date.fromisoformat(run.file_date), run.digest
+    )
+    if sink.exists(marker):
+        return
+    publish(landed_event(run, sink, now))
+    sink.put(marker, b"")
+    run.published = True
+
+
 def run_once(
     dataset_names: list[str],
     *,
     sink: landing.Sink,
     session: requests.Session | None = None,
     now: datetime | None = None,
+    publish: Publish | None = None,
 ) -> list[DatasetRun]:
     session = session or requests.Session()
     now = now or utc_now()
@@ -135,13 +183,21 @@ def run_once(
         ds = nyiso.DATASETS[name]
         for file_date in dates_to_poll(now, days_ahead=ds.days_ahead):
             try:
-                results.append(poll_one(ds, file_date, sink=sink, session=session, now=now))
+                run = poll_one(ds, file_date, sink=sink, session=session, now=now)
             except Exception as exc:  # isolate: one bad dataset must not stop the rest
                 log.exception("unexpected failure for %s %s", name, file_date)
                 url = nyiso.build_url(ds, file_date)
                 results.append(
                     DatasetRun(name, file_date.isoformat(), "error", url, error=repr(exc))
                 )
+                continue
+            results.append(run)
+            if publish is not None:
+                try:
+                    publish_if_needed(run, sink, publish, now)
+                except Exception as exc:  # landed but not announced: retried next run
+                    log.exception("publish failed for %s %s", name, file_date)
+                    run.status, run.error = "publish_error", repr(exc)
     return results
 
 
@@ -149,13 +205,29 @@ def make_sink(spec: str) -> landing.Sink:
     kind, _, target = spec.partition(":")
     if kind == "local":
         return landing.LocalSink(target or "data/landing")
-    raise SystemExit(f"unsupported sink {spec!r} (only local:<dir> so far)")
+    if kind == "gcs" and target:
+        from ingest.gcp import GcsSink
+
+        bucket, _, prefix = target.partition("/")
+        return GcsSink(bucket, prefix=prefix)
+    raise SystemExit(f"unsupported sink {spec!r} (use local:<dir> or gcs:<bucket>[/prefix])")
+
+
+def make_publisher(topic: str | None) -> Publish | None:
+    if not topic:
+        return None
+    from ingest.gcp import PubSubPublisher
+
+    pub = PubSubPublisher(topic)
+    return lambda event: pub.publish(event, source=SOURCE, dataset=event["dataset"])
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--datasets", default=",".join(DEFAULT_DATASETS))
-    parser.add_argument("--sink", default="local:data/landing")
+    env = os.environ.get
+    parser.add_argument("--datasets", default=env("GRIDWATCH_DATASETS", ",".join(DEFAULT_DATASETS)))
+    parser.add_argument("--sink", default=env("GRIDWATCH_SINK", "local:data/landing"))
+    parser.add_argument("--publish", default=env("GRIDWATCH_TOPIC"), help="Pub/Sub topic path")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 
@@ -164,11 +236,13 @@ def main(argv: list[str] | None = None) -> int:
     if unknown:
         parser.error(f"unknown datasets {unknown}; known: {sorted(nyiso.DATASETS)}")
 
-    results = run_once(names, sink=make_sink(args.sink))
+    results = run_once(names, sink=make_sink(args.sink), publish=make_publisher(args.publish))
     for r in results:
-        # One JSON object per line: Cloud Logging parses these as structured logs.
-        print(json.dumps({"event": "nyiso_poll", **asdict(r)}), flush=True)
-    failed = [r for r in results if r.status in ("error", "header_drift")]
+        # One JSON object per line: Cloud Logging parses these as structured logs
+        # (jsonPayload), and `severity` sets the log level shown in the console.
+        severity = "ERROR" if r.status in FAILED else "INFO"
+        print(json.dumps({"severity": severity, "event": "nyiso_poll", **asdict(r)}), flush=True)
+    failed = [r for r in results if r.status in FAILED]
     return 1 if failed else 0
 
 

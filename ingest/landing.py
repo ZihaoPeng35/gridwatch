@@ -91,6 +91,10 @@ def normalized_path(source: str, dataset: str, file_date: date, digest: str) -> 
     )
 
 
+def published_path(source: str, dataset: str, file_date: date, digest: str) -> str:
+    return f"_published/{source}/{dataset}/{file_date:%Y-%m-%d}/{digest[:16]}"
+
+
 def state_path(source: str, dataset: str, file_date: date) -> str:
     return f"_state/{source}/{dataset}/{file_date:%Y-%m-%d}.json"
 

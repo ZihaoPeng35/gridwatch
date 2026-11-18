@@ -1,0 +1,17 @@
+# Files Cloud Build does not need (keeps uploads small and data out of the cloud build).
+.git
+.github
+.venv
+data/
+docs/
+tests/
+app/
+batch/
+models/
+streaming/
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.env
+*.pptx
+*.pdf

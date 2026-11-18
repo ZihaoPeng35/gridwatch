@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+data
+docs
+tests
+tools
+app
+batch
+models
+streaming
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.env
+*.pptx
+*.pdf
