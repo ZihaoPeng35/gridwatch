@@ -1,0 +1,70 @@
+# Interfaces between stages
+
+Agreed paths, schemas and names. Change these only with the owner of the consuming stage.
+Status legend: **agreed** (team signed off), **proposed** (stage 1 draft, needs sign-off).
+
+## Accounts and expiry
+
+| Item | Value | Notes |
+|---|---|---|
+| GCP project | _TBD_ | free trial, never upgraded to billing |
+| Snowflake trial | _TBD_ | 30-day trial; **write the expiry date here** when created |
+| Databricks | Free Edition workspace _TBD_ | serverless only, `availableNow` trigger only |
+
+## Stage 1 landing layout (proposed)
+
+All paths are relative to the landing root, which is the same in every sink:
+`gs://<bucket>/`, `/Volumes/<catalog>/<schema>/landing/`, or `data/landing/` locally.
+
+```
+bronze/raw/{source}/{dataset}/{YYYY-MM-DD}/{dataset}_{YYYYMMDD}_{sha16}.csv.gz
+bronze/normalized/{source}/{dataset}/{YYYY-MM-DD}/{dataset}_{YYYYMMDD}_{sha16}.jsonl.gz
+_state/{source}/{dataset}/{YYYY-MM-DD}.json        # poller-private, not for consumers
+```
+
+- `{YYYY-MM-DD}` is the **file date as named by the publisher** (NYISO: Eastern date).
+- `{sha16}` = first 16 hex chars of SHA-256 of the raw bytes served. Same bytes → same
+  name; a revised file → a new name. Every version is kept, so Bronze is the revision log.
+- Objects are immutable once written. Consumers may rely on "a path never changes".
+- `raw` is byte-for-byte what the publisher served (gzip, `mtime=0`).
+
+### Normalized record (JSON Lines), NYISO
+
+One record per (entity, interval) sighting in one fetched file version.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `source` | string | `nyiso` |
+| `dataset` | string | `pal`, `realtime_zone`, `realtime_gen`, `damlbmp_zone`, `isolf` |
+| `entity` | string | zone or generator name as published (`N.Y.C.`, `CAPITL`; isolf uses its own spelling, e.g. `Capitl`, plus `NYISO` total) |
+| `ptid` | int \| null | NYISO point ID (null for isolf) |
+| `ts_local` | string | wall time as published, ISO, no offset |
+| `tz_abbrev` | string \| null | `EST`/`EDT` when the file says so (pal only) |
+| `ts_utc` | string | resolved instant, `YYYY-MM-DDTHH:MM:SSZ` |
+| value fields | float \| null | `load_mw` (pal); `lbmp_usd_mwh`, `mcl_usd_mwh`, `mcc_usd_mwh` (LBMP files); `load_forecast_mw` (isolf). Blank → null |
+| `is_lookahead` | bool | interval was after `fetched_at_utc` (advisory / forecast at fetch time) |
+| `source_file` | string | publisher filename, e.g. `20261117pal.csv` |
+| `row_num` | int | 1-based line number in the raw file (header = 1) |
+| `fetched_at_utc` | string | when the poller fetched this version |
+
+**Natural key for Silver:** `(dataset, entity, ts_utc)`. Latest `fetched_at_utc` wins;
+within one file, highest `row_num` wins. Nothing is final when landed.
+
+### Open questions (stage 1 to verify)
+
+1. **Interval convention.** `pal` timestamps start at `00:00`, `realtime_zone` at `00:05`.
+   This suggests `pal` = interval start and `realtime_*` = interval end. We store the
+   published time as-is and will confirm against NYISO technical bulletins / gridstatus
+   before Silver derives `interval_start_utc`.
+2. **Look-ahead granularity.** Beyond "now", `realtime_zone` switches from 5-min to 15-min
+   steps out to ~+2.5 h (observed 2026-11-17 20:02 ET).
+3. **When is an interval final?** Proposal: final once a later fetch of the next day's file
+   exists, or 24 h after the interval — to agree with stage 2/3.
+
+## Stage 1 run metrics (proposed)
+
+The poller prints one JSON line per (dataset, file date) per run, `event = "nyiso_poll"`:
+`status` (`landed | unchanged | not_modified | not_published | header_drift | error`),
+`attempts`, `bytes`, `digest`, `records`, `lookahead_records`, `duplicate_keys`, `bad_rows`,
+`max_actual_ts_utc`, `lag_seconds` (wall clock minus newest non-look-ahead interval; only
+meaningful for real-time datasets). These feed the metrics table and `docs/evidence/`.

@@ -1,0 +1,32 @@
+# Data never goes into git (NYISO raw files must not be redistributed).
+data/
+*.csv.gz
+*.jsonl.gz
+*.parquet
+*.zip
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.p8
+*.pem
+*.key
+service-account*.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Tooling
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

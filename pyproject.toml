@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gridwatch"
+version = "0.1.0"
+description = "GridWatch: day-ahead load forecast misses, measured and flagged live (ADSP 31011 final project)."
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.32",
+    # Windows Python ships without an IANA time zone database; zoneinfo needs this there.
+    "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+gcp = [
+    "google-cloud-storage>=2.18",
+    "google-cloud-pubsub>=2.23",
+    "google-cloud-secret-manager>=2.20",
+]
+
+[tool.setuptools.packages.find]
+include = ["ingest*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

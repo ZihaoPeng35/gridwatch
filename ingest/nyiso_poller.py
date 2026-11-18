@@ -1,0 +1,176 @@
+"""NYISO poller: one run = fetch every configured dataset for the relevant ET dates,
+land what changed, and print one JSON metrics line per (dataset, date).
+
+Designed to run as a Cloud Run job every ~5 minutes, but works the same locally:
+
+    python -m ingest.nyiso_poller --sink local:data/landing
+
+Failure isolation: one dataset failing does not stop the others; the process exits
+non-zero at the end so the scheduler/job shows the failure and alerting can fire.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from dataclasses import asdict, dataclass
+from datetime import date, datetime
+
+import requests
+
+from ingest import landing, nyiso
+from ingest.httpfetch import FetchError, fetch
+from ingest.timeutil import dates_to_poll, iso_z, utc_now
+
+log = logging.getLogger("gridwatch.nyiso")
+
+DEFAULT_DATASETS = ("pal", "realtime_zone", "damlbmp_zone", "isolf")
+SOURCE = "nyiso"
+
+
+@dataclass
+class DatasetRun:
+    dataset: str
+    file_date: str
+    status: str  # landed | unchanged | not_modified | not_published | header_drift | error
+    url: str
+    attempts: int = 0
+    bytes: int = 0
+    digest: str | None = None
+    raw_written: bool = False
+    normalized_written: bool = False
+    records: int = 0
+    lookahead_records: int = 0
+    duplicate_keys: int = 0
+    bad_rows: int = 0
+    max_actual_ts_utc: str | None = None
+    lag_seconds: float | None = None  # wall clock minus newest non-look-ahead interval
+    error: str | None = None
+
+
+def poll_one(
+    ds: nyiso.Dataset,
+    file_date: date,
+    *,
+    sink: landing.Sink,
+    session: requests.Session,
+    now: datetime,
+) -> DatasetRun:
+    url = nyiso.build_url(ds, file_date)
+    run = DatasetRun(ds.name, file_date.isoformat(), "error", url)
+
+    state_key = landing.state_path(SOURCE, ds.name, file_date)
+    state_raw = sink.read(state_key)
+    state = json.loads(state_raw) if state_raw else {}
+
+    try:
+        res = fetch(url, session=session, if_modified_since=state.get("last_modified"))
+    except FetchError as exc:
+        run.error = str(exc)
+        return run
+    run.attempts = res.attempts
+    if res.status == "not_found":
+        run.status = "not_published"  # normal for tomorrow's / today's not-yet-posted file
+        return run
+    if res.status == "not_modified":
+        run.status = "not_modified"
+        return run
+
+    raw = res.content or b""
+    run.bytes = len(raw)
+    run.digest = landing.content_digest(raw)
+    source_file = url.rsplit("/", 1)[-1]
+
+    # Land the raw bytes first: even if parsing fails we keep the evidence.
+    raw_key = landing.raw_path(SOURCE, ds.name, file_date, run.digest)
+    run.raw_written = sink.put_if_absent(raw_key, landing.gzip_deterministic(raw))
+
+    try:
+        records, report = nyiso.parse(ds, raw, source_file=source_file, fetched_at=now)
+    except nyiso.HeaderDriftError as exc:
+        run.status = "header_drift"
+        run.error = str(exc)
+        return run  # state not advanced: the next run re-fetches and retries the parse
+
+    run.records = report.records_out
+    run.lookahead_records = report.lookahead_records
+    run.duplicate_keys = report.duplicate_keys
+    run.bad_rows = report.bad_rows
+    run.max_actual_ts_utc = report.max_actual_ts_utc
+    if report.max_actual_ts_utc:
+        newest = datetime.fromisoformat(report.max_actual_ts_utc.replace("Z", "+00:00"))
+        run.lag_seconds = round((now - newest).total_seconds(), 1)
+    if report.errors:
+        log.warning("%s %s parse problems: %s", ds.name, file_date, report.errors)
+
+    norm_key = landing.normalized_path(SOURCE, ds.name, file_date, run.digest)
+    run.normalized_written = sink.put_if_absent(
+        norm_key, landing.gzip_deterministic(landing.to_jsonl(records))
+    )
+    run.status = "landed" if (run.raw_written or run.normalized_written) else "unchanged"
+
+    # Advance state only after both artifacts are safely landed.
+    sink.put(
+        state_key,
+        json.dumps(
+            {"last_modified": res.last_modified, "digest": run.digest, "checked_at": iso_z(now)}
+        ).encode(),
+    )
+    return run
+
+
+def run_once(
+    dataset_names: list[str],
+    *,
+    sink: landing.Sink,
+    session: requests.Session | None = None,
+    now: datetime | None = None,
+) -> list[DatasetRun]:
+    session = session or requests.Session()
+    now = now or utc_now()
+    results = []
+    for name in dataset_names:
+        ds = nyiso.DATASETS[name]
+        for file_date in dates_to_poll(now, days_ahead=ds.days_ahead):
+            try:
+                results.append(poll_one(ds, file_date, sink=sink, session=session, now=now))
+            except Exception as exc:  # isolate: one bad dataset must not stop the rest
+                log.exception("unexpected failure for %s %s", name, file_date)
+                url = nyiso.build_url(ds, file_date)
+                results.append(
+                    DatasetRun(name, file_date.isoformat(), "error", url, error=repr(exc))
+                )
+    return results
+
+
+def make_sink(spec: str) -> landing.Sink:
+    kind, _, target = spec.partition(":")
+    if kind == "local":
+        return landing.LocalSink(target or "data/landing")
+    raise SystemExit(f"unsupported sink {spec!r} (only local:<dir> so far)")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--datasets", default=",".join(DEFAULT_DATASETS))
+    parser.add_argument("--sink", default="local:data/landing")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+
+    names = [n.strip() for n in args.datasets.split(",") if n.strip()]
+    unknown = sorted(set(names) - set(nyiso.DATASETS))
+    if unknown:
+        parser.error(f"unknown datasets {unknown}; known: {sorted(nyiso.DATASETS)}")
+
+    results = run_once(names, sink=make_sink(args.sink))
+    for r in results:
+        # One JSON object per line: Cloud Logging parses these as structured logs.
+        print(json.dumps({"event": "nyiso_poll", **asdict(r)}), flush=True)
+    failed = [r for r in results if r.status in ("error", "header_drift")]
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
