@@ -95,6 +95,13 @@ def test_revised_value_lands_new_version(tmp_path):
     assert len(list(tmp_path.rglob("bronze/normalized/eia/**/*.jsonl.gz"))) == 2
 
 
+def test_regional_totals_are_not_bas():
+    # The 13 EIA regions plus US48; real BAs such as NYIS and PJM must never be in the set.
+    assert len(eia.REGIONS) == 14
+    assert {"US48", "NY", "TEX"} <= eia.REGIONS
+    assert not {"NYIS", "PJM", "ERCO", "ISNE"} & eia.REGIONS
+
+
 def test_schema_drift_is_reported():
     class Broken:
         def get(self, url, headers=None, timeout=None):

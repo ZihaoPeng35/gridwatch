@@ -1,51 +1,55 @@
 {
-  "executions": 4,
-  "executions_succeeded": 4,
+  "executions": 41,
+  "executions_succeeded": 40,
   "executions_failed": 0,
   "first_execution_utc": "2026-11-18T01:42:49.710402Z",
-  "last_execution_utc": "2026-11-18T01:55:10.255922Z",
-  "execution_seconds_median": 72.3,
-  "poll_results": 24,
+  "last_execution_utc": "2026-11-18T05:00:32.913644Z",
+  "execution_seconds_median": 92.1,
+  "poll_results": 250,
   "status_counts": {
-    "landed": 10,
-    "not_modified": 13,
-    "unchanged": 1
+    "landed": 85,
+    "not_modified": 161,
+    "unchanged": 1,
+    "not_published": 3
   },
   "status_by_dataset": {
     "pal": {
-      "landed": 3,
-      "unchanged": 1
+      "landed": 40,
+      "unchanged": 1,
+      "not_published": 1
     },
     "realtime_zone": {
-      "landed": 3,
+      "landed": 41,
       "not_modified": 1
     },
     "damlbmp_zone": {
       "landed": 2,
-      "not_modified": 6
+      "not_modified": 80,
+      "not_published": 1
     },
     "isolf": {
       "landed": 2,
-      "not_modified": 6
+      "not_modified": 80,
+      "not_published": 1
     }
   },
-  "events_published": 10,
-  "pal_versions_landed": 3,
-  "pal_lag_seconds_median": 949.2,
-  "pal_lag_seconds_max": 998.1,
-  "gcs_raw_objects": 11,
-  "gcs_normalized_objects": 11,
-  "gcs_bytes_total": 674088,
-  "eia_executions": 1,
-  "eia_executions_succeeded": 1,
-  "eia_runs_ok": 1,
+  "events_published": 85,
+  "pal_versions_landed": 40,
+  "pal_lag_seconds_median": 999.6,
+  "pal_lag_seconds_max": 1014.3,
+  "gcs_raw_objects": 89,
+  "gcs_normalized_objects": 89,
+  "gcs_bytes_total": 6978028,
+  "eia_executions": 4,
+  "eia_executions_succeeded": 4,
+  "eia_runs_ok": 4,
   "eia_status_counts": {
-    "landed": 1
+    "landed": 4
   },
   "eia_respondents_max": 67,
-  "eia_records_last": 6871,
+  "eia_records_last": 6604,
   "eia_pages_last": 2,
-  "eia_lag_seconds_median": 3291.7,
-  "eia_events_published": 1,
-  "events_published_total": 11
+  "eia_lag_seconds_median": 4894.8,
+  "eia_events_published": 4,
+  "events_published_total": 89
 }

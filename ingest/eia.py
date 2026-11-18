@@ -21,6 +21,12 @@ from ingest.timeutil import iso_z
 BASE_URL = "https://api.eia.gov/v2/electricity/rto/region-data/data/"
 PAGE_SIZE = 5000  # API maximum per request
 DEFAULT_TYPES = ("D", "DF")  # demand, day-ahead demand forecast
+# region-data respondents that are EIA regional totals, not balancing authorities. They sum
+# BAs that are also in the feed, so per-BA facts must exclude them or demand double-counts.
+REGIONS = frozenset(
+    {"US48", "CAL", "CAR", "CENT", "FLA", "MIDA", "MIDW",
+     "NE", "NW", "NY", "SE", "SW", "TEN", "TEX"}
+)  # fmt: skip
 
 
 class SchemaDriftError(ValueError):

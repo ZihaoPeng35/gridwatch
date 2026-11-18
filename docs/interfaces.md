@@ -88,5 +88,10 @@ Normalized fields: `source`, `dataset`, `entity` (respondent code), `entity_name
 `value_units`, `is_future`, `row_num`, `fetched_at_utc`. Window: last 48 h plus the next 24 h
 (day-ahead forecasts). **Natural key for Silver:** `(entity, type, period_utc)`, latest fetch wins.
 
+Respondents are not all BAs: a Nov 18 batch had 67 respondents = 53 BAs (52 with `DF`; SPA reports
+demand only) + 14 EIA regional totals (`ingest.eia.REGIONS`: US48, CAL, CAR, CENT, FLA, MIDA, MIDW,
+NE, NW, NY, SE, SW, TEN, TEX). Regional totals sum BAs already in the feed, so per-BA facts
+(`FACT_BA_HOUR`) must exclude them; keep them only as a reconciliation check (sum of BAs ≈ region).
+
 Open question: confirm that API `period` is hour-ending like the bulk file's "UTC Time at End of Hour"
 (join a few hours of NYIS against the bulk file before Silver derives hour boundaries).

@@ -20,6 +20,8 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
+from ingest.eia import REGIONS as EIA_REGIONS
+
 ROOT = Path(__file__).resolve().parents[1]
 EV = ROOT / "docs" / "evidence" / "week8"
 OUT = ROOT / "docs" / "checkin" / "week8" / "GridWatch_Week8_Checkin.pptx"
@@ -38,6 +40,12 @@ GREEN = RGBColor(0x2E, 0x8B, 0x57)
 FONT = "Calibri"
 
 S = json.loads((EV / "summary.json").read_text())
+# Test functions in tests/ (no parametrize, so this equals pytest's count).
+N_TESTS = sum(
+    line.startswith("def test_")
+    for f in (ROOT / "tests").glob("test_*.py")
+    for line in f.read_text(encoding="utf-8").splitlines()
+)
 ST = json.loads((EV / "stream_summary.json").read_text())  # from the live GCP stream
 EIA_LIVE = bool(ST.get("eia_runs_ok"))
 
@@ -331,11 +339,12 @@ def build() -> Presentation:
          f"({ST.get('events_published_total', ST['events_published'])} events)"),
         (f"~{lag_min} min",
          "median lag of NYISO 5-min load behind real time, measured by the stream itself"),
-        (f"{ST['eia_respondents_max']} BAs",
-         f"in every hourly EIA-930 pull ({fmt_int(ST['eia_records_last'] or 0)} rows, 48 h "
-         "lookback so revised values are re-read)")
+        # Respondents include EIA's regional totals (verified on a landed batch: all present).
+        (f"{ST['eia_respondents_max'] - len(EIA_REGIONS)} BAs",
+         f"+ {len(EIA_REGIONS)} regional totals in every hourly EIA-930 pull "
+         f"({fmt_int(ST['eia_records_last'] or 0)} rows, 48 h lookback re-reads revisions)")
         if EIA_LIVE else
-        ("48 tests",
+        (f"{N_TESTS} tests",
          "DST end, header drift, retries, crash between writes, publish-once; ruff + pytest "
          "in GitHub Actions"),
     ]  # fmt: skip
@@ -349,7 +358,7 @@ def build() -> Presentation:
         s, 0.6, 6.12, 12.1, 0.8,
         [[("Safe to re-run  ", {"bold": True, "color": BLUE}),
           ("unchanged files return HTTP 304 and the same bytes always get the same name, so retries "
-           "never duplicate; 48 tests in CI. Replay: "
+           f"never duplicate; {N_TESTS} tests in CI. Replay: "
            f"{S['pal_files']} days of archived NYISO load "
            f"({fmt_int(S['pal_rows'])} rows) through the same parser, {S['pal_bad_rows']} bad rows, "
            f"{S['pal_duplicate_keys']} duplicate keys, DST day resolved.", {})]],
