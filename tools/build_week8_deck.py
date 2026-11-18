@@ -323,12 +323,12 @@ def build() -> Presentation:
     )  # fmt: skip
     lag_min = round(ST["pal_lag_seconds_median"] / 60)
     cards = [
-        (f"{ST['executions_succeeded']} runs",
-         f"Cloud Run executions succeeded since {et_time(ST['first_execution_utc'])}, "
-         f"{ST['executions_failed']} failed"),
+        (f"{ST['executions_succeeded'] + ST.get('eia_executions_succeeded', 0)} runs",
+         f"Cloud Run executions (NYISO + EIA) succeeded since "
+         f"{et_time(ST['first_execution_utc'])}, {ST['executions_failed']} failed"),
         (f"{ST['gcs_raw_objects']} files",
          f"raw file versions landed in Cloud Storage, each announced once on Pub/Sub "
-         f"({ST['events_published']} events)"),
+         f"({ST.get('events_published_total', ST['events_published'])} events)"),
         (f"~{lag_min} min",
          "median lag of NYISO 5-min load behind real time, measured by the stream itself"),
         (f"{ST['eia_respondents_max']} BAs",

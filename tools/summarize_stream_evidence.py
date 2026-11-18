@@ -43,6 +43,7 @@ def summarize_eia() -> dict:
         "eia_records_last": ok[0].get("records") if ok else None,
         "eia_pages_last": ok[0].get("pages") if ok else None,
         "eia_lag_seconds_median": round(statistics.median(lags), 1) if lags else None,
+        "eia_events_published": sum(1 for p in logs if p.get("published")),
     }
 
 
@@ -80,7 +81,7 @@ def main() -> None:
 
     succeeded = [e for e in execs if (e.get("status", {}).get("succeededCount") or 0) >= 1]
     failed = [e for e in execs if (e.get("status", {}).get("failedCount") or 0) >= 1]
-    starts = sorted(e.get("status", {}).get("startTime") or "" for e in execs if e.get("status"))
+    starts = sorted(s for e in execs if (s := (e.get("status") or {}).get("startTime")))
     durations = []
     for e in execs:
         s = e.get("status", {})
@@ -121,6 +122,9 @@ def main() -> None:
         "gcs_bytes_total": sum(o[0] for o in objects),
     }
     summary.update(summarize_eia())
+    summary["events_published_total"] = summary["events_published"] + summary.get(
+        "eia_events_published", 0
+    )
     (OUT / "stream_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
 

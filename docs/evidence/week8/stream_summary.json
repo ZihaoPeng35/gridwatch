@@ -1,33 +1,51 @@
 {
-  "executions": 1,
-  "executions_succeeded": 1,
+  "executions": 4,
+  "executions_succeeded": 4,
   "executions_failed": 0,
   "first_execution_utc": "2026-11-18T01:42:49.710402Z",
-  "last_execution_utc": "2026-11-18T01:42:49.710402Z",
-  "execution_seconds_median": 38.5,
-  "poll_results": 6,
+  "last_execution_utc": "2026-11-18T01:55:10.255922Z",
+  "execution_seconds_median": 72.3,
+  "poll_results": 24,
   "status_counts": {
-    "landed": 6
+    "landed": 10,
+    "not_modified": 13,
+    "unchanged": 1
   },
   "status_by_dataset": {
     "pal": {
-      "landed": 1
+      "landed": 3,
+      "unchanged": 1
     },
     "realtime_zone": {
-      "landed": 1
+      "landed": 3,
+      "not_modified": 1
     },
     "damlbmp_zone": {
-      "landed": 2
+      "landed": 2,
+      "not_modified": 6
     },
     "isolf": {
-      "landed": 2
+      "landed": 2,
+      "not_modified": 6
     }
   },
-  "events_published": 6,
-  "pal_versions_landed": 1,
-  "pal_lag_seconds_median": 798.5,
-  "pal_lag_seconds_max": 798.5,
-  "gcs_raw_objects": 6,
-  "gcs_normalized_objects": 6,
-  "gcs_bytes_total": 207742
+  "events_published": 10,
+  "pal_versions_landed": 3,
+  "pal_lag_seconds_median": 949.2,
+  "pal_lag_seconds_max": 998.1,
+  "gcs_raw_objects": 11,
+  "gcs_normalized_objects": 11,
+  "gcs_bytes_total": 674088,
+  "eia_executions": 1,
+  "eia_executions_succeeded": 1,
+  "eia_runs_ok": 1,
+  "eia_status_counts": {
+    "landed": 1
+  },
+  "eia_respondents_max": 67,
+  "eia_records_last": 6871,
+  "eia_pages_last": 2,
+  "eia_lag_seconds_median": 3291.7,
+  "eia_events_published": 1,
+  "events_published_total": 11
 }

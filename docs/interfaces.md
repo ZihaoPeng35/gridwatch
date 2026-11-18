@@ -1,13 +1,18 @@
 # Interfaces between stages
 
-Agreed paths, schemas and names. Change these only with the owner of the consuming stage.
-Status legend: **agreed** (team signed off), **proposed** (stage 1 draft, needs sign-off).
+Agreed paths, schemas and names. Change them only after the team agrees.
+Status legend: **live** (deployed), **agreed** (team signed off), **proposed** (draft).
 
-## Accounts and expiry
+## Accounts and cloud resources
 
 | Item | Value | Notes |
 |---|---|---|
-| GCP project | _TBD_ | free trial, never upgraded to billing |
+| GCP project | `<gcp-project-id>` (us-central1) | trial billing, never upgraded; scripts in `tools/gcp/` |
+| Landing bucket | `gs://<gcp-project-id>-landing` | **live**; objects auto-delete after 30 days |
+| Pub/Sub topics | `gridwatch-nyiso`, `gridwatch-eia` | **live**; audit subscriptions `*-audit`, 7-day retention |
+| Cloud Run jobs | `nyiso-poller` (every 5 min), `eia-poller` (hourly at :20 UTC) | **live**; runtime SA `gridwatch-poller` |
+| Secret Manager | `eia-api-key` (us-central1 only: org location policy) | read only by `gridwatch-poller` |
+| GitHub | `ZihaoPeng35/gridwatch` (private) | CI: ruff + pytest on every push |
 | Snowflake trial | _TBD_ | 30-day trial; **write the expiry date here** when created |
 | Databricks | Free Edition workspace _TBD_ | serverless only, `availableNow` trigger only |
 
@@ -68,3 +73,20 @@ The poller prints one JSON line per (dataset, file date) per run, `event = "nyis
 `attempts`, `bytes`, `digest`, `records`, `lookahead_records`, `duplicate_keys`, `bad_rows`,
 `max_actual_ts_utc`, `lag_seconds` (wall clock minus newest non-look-ahead interval; only
 meaningful for real-time datasets). These feed the metrics table and `docs/evidence/`.
+
+## EIA-930 live batch (live)
+
+One artifact pair per hourly run, named by the SHA-256 of the data (respondent, type, period, value):
+
+```
+bronze/raw/eia/region_data/{run UTC date}/region_data_{YYYYMMDD}_{sha16}.jsonl.gz         # API pages as served, key scrubbed
+bronze/normalized/eia/region_data/{run UTC date}/region_data_{YYYYMMDD}_{sha16}.jsonl.gz
+```
+
+Normalized fields: `source`, `dataset`, `entity` (respondent code), `entity_name`, `type` (`D`, `DF`),
+`period` (as published, `YYYY-MM-DDTHH`, UTC), `period_utc`, `value_mwh` (null if blank),
+`value_units`, `is_future`, `row_num`, `fetched_at_utc`. Window: last 48 h plus the next 24 h
+(day-ahead forecasts). **Natural key for Silver:** `(entity, type, period_utc)`, latest fetch wins.
+
+Open question: confirm that API `period` is hour-ending like the bulk file's "UTC Time at End of Hour"
+(join a few hours of NYIS against the bulk file before Silver derives hour boundaries).
