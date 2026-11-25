@@ -101,4 +101,5 @@ python -m venv .venv
   "Source: U.S. Energy Information Administration".
 - NYISO public market data. Used academically with attribution; raw files are not redistributed.
 - Open-Meteo (CC BY 4.0, attribution required); National Weather Service (public domain).
+- NOAA National Centers for Environmental Information, Integrated Surface Database (ISD-Lite). Public domain.
 - U.S. Census Bureau city and town population estimates and the Gazetteer files (public domain).

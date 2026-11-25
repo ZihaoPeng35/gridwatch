@@ -14,9 +14,10 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
   | EIA-930 bulk BALANCE | 2015-07 → now | full; Q1 needs it |
   | NYISO `pal`, `isolf`, `damlbmp_zone`, `realtime_zone` | 2015-07 → now | small files |
   | NYISO `realtime_gen` (nodal prices) | 2024-01 → now in Databricks | ~230 M rows of the ~1 B-row, 12.2 GB-zipped history |
-  | Open-Meteo weather | 2023-07 → now for all 120 points | ~21 k weighted calls, about 3 daily runs under the free limit |
+  | Weather actuals: NOAA ISD-Lite (no quota) | 2015-07 → now for all 120 points | hourly station observations, ~150 MB |
+  | Weather day-ahead forecast: Open-Meteo `forecast_d1` | 2023-07 → now | finishes in the next daily run (free per-IP limit) |
 
-  Q1 by season and hour uses the full 2015–2026 span. Q1 by temperature regime, and all of Q2, use 2023-07 onward.
+  Q1 (including by temperature regime) uses the full 2015–2026 span; Q2 (forecast vs actual temperature) uses 2023-07 onward.
 - **Q3:** zone level is in scope. Node level is the trim: Gold `node_price_hour` covers 2024+ only.
 - **Snowflake:** the project trial was created Nov 25 ($400 credit, 30 days, so it expires about Dec 25).
 

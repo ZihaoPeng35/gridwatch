@@ -126,7 +126,8 @@ Paths are relative to the landing root and identical in GCS and the Volume.
 | `bronze/raw/nyiso_history/{dataset}/{YYYYMM}01{suffix}_csv.zip` | backfill | no | NYISO monthly zips as served |
 | `bronze/history/nyiso/{dataset}/{YYYY}/{YYYYMMDD}{suffix}_{sha16}.csv.gz` | backfill | yes | Each daily CSV inside a monthly zip, as a gzip of the member bytes |
 | `bronze/history/eia/balance/EIA930_BALANCE_{YYYY}_{Jan_Jun\|Jul_Dec}_{sha16}.csv.gz` | backfill | yes | EIA-930 bulk BALANCE file as served, gzipped |
-| `bronze/history/weather/{kind}/{point_id}_{sha16}.jsonl.gz` | backfill | yes | Normalized hourly weather; `kind` ∈ `era5`, `forecast_d1` |
+| `bronze/history/weather/{kind}/{point_id}_{YYYY}_{sha16}.jsonl.gz` | backfill | yes | Normalized hourly weather; `kind` ∈ `isd` (NOAA observations), `forecast_d1`, `era5` |
+| `bronze/raw/weather_isd/{YYYY}/{usaf}-{wban}-{YYYY}_{sha16}.gz` | backfill | no | NOAA ISD-Lite station-year files as served |
 | `bronze/raw/weather_history/{kind}/{point_id}_{sha16}.json.gz` | backfill | no | Open-Meteo responses as served |
 | `reference/{table}/{YYYYMMDD}_{sha16}.csv` | Cloud SQL export | yes | Reference tables, including the SCD2 columns |
 | `exports/{gold_table}/{run_id}/part-*.parquet` | Databricks export task (writes to the Volume) | Volume → GCS | Gold rows for Snowflake |
@@ -185,7 +186,7 @@ Each Silver table holds one row per natural key, and the latest version wins.
 | `nyiso_load_forecast_hour` | `zone, hour_start_utc, issue_date` | `load_forecast_mw DOUBLE`. `issue_date DATE` is the ET file date. `zone` uses the pal spelling (`CAPITL` … `N.Y.C.`), plus `NYISO` for the total |
 | `nyiso_lbmp_5min` | `ptid, interval_end_utc` | `name STRING`; `level STRING` (`zone`\|`gen`); `lbmp_usd_mwh, mcl_usd_mwh, mcc_usd_mwh DOUBLE`; `is_lookahead BOOLEAN`; `interval_month STRING` (`YYYY-MM`, the partition column) |
 | `nyiso_dam_lbmp_hour` | `ptid, hour_start_utc` | `name STRING, lbmp_usd_mwh, mcl_usd_mwh, mcc_usd_mwh DOUBLE` |
-| `weather_hour` | `point_id, ts_utc, kind` | `temp_f DOUBLE`; `source STRING` (`era5`\|`gfs_previous_day1`\|`openmeteo_forecast`\|`nws`). `kind` ∈ `actual`, `forecast_d1` |
+| `weather_hour` | `point_id, ts_utc, kind` | `temp_f DOUBLE`; `source STRING` (`noaa_isd`\|`gfs_previous_day1`\|`era5`\|`openmeteo_forecast`\|`nws`). `kind` ∈ `actual` (NOAA ISD-Lite station observations, 2015-07+), `forecast_d1` (Open-Meteo GFS issued the day before, 2023-07+), `era5` (reanalysis, EDA cross-check only; Gold never reads it) |
 
 ## Gold (Delta, `gridwatch_gold`)
 
