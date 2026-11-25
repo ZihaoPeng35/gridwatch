@@ -329,8 +329,10 @@ def refresh_gold(spark, catalog: str, prefix: str, hours_back: int = 72) -> date
     """Recompute the live window of Gold with the shared SQL; returns the refresh start time."""
     started = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
     n = gold.Names(catalog, prefix)
-    start = f"(current_timestamp() - INTERVAL {hours_back} HOURS)"
-    end = "(current_timestamp() + INTERVAL 36 HOURS)"
+    # Whole hours only: a window starting mid-hour would rebuild its first hour from a few
+    # 5-minute intervals and overwrite the complete value (caught by reconciliation).
+    start = f"date_trunc('HOUR', current_timestamp() - INTERVAL {hours_back} HOURS)"
+    end = "date_trunc('HOUR', current_timestamp() + INTERVAL 36 HOURS)"
     for table, select in (
         ("ba_hour", gold.ba_hour_select(n, start, end)),
         ("nyiso_zone_hour", gold.nyiso_zone_hour_select(n, start, end)),
@@ -340,8 +342,8 @@ def refresh_gold(spark, catalog: str, prefix: str, hours_back: int = 72) -> date
         spec = c.GOLD[table]
         spark.sql(c.upsert_sql(spec.fqn(catalog, prefix), "gold_src", spec,
                                prune=f"t.hour_start_utc >= {start}"))  # fmt: skip
-    spark.sql(gold.live_alerts_select(n, "(current_timestamp() - INTERVAL 48 HOURS)"))\
-        .createOrReplaceTempView("alerts_src")  # fmt: skip
+    alerts_start = "date_trunc('HOUR', current_timestamp() - INTERVAL 48 HOURS)"
+    spark.sql(gold.live_alerts_select(n, alerts_start)).createOrReplaceTempView("alerts_src")
     spark.sql(gold.live_alerts_merge(c.GOLD["live_alerts"].fqn(catalog, prefix), "alerts_src"))
     return started
 

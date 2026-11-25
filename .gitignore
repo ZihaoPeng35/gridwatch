@@ -43,3 +43,6 @@ docs/checkin/
 *.pptx
 *.pdf
 ~$*
+
+# snow streamlit deploy build output
+app/output/

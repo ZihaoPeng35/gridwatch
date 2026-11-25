@@ -80,13 +80,13 @@ UNION ALL SELECT 'FACT_STREAM_BATCH.duplicate_keys', 'stream_batches', 0,
        COUNT(*) - COUNT(DISTINCT STREAM, BATCH_ID), 'rows minus distinct (STREAM, BATCH_ID)'
 FROM GRIDWATCH.DW.FACT_STREAM_BATCH
 -- unknown members: a fact whose dim row is missing from the reference data
-UNION ALL SELECT 'FACT_BA_HOUR.unknown_ba', 'ba_hour', 0, COUNT_IF(BA_SK = -1),
+UNION ALL SELECT 'FACT_BA_HOUR.unknown_ba', 'ba_hour', 0, COALESCE(COUNT_IF(BA_SK = -1), 0),
        'facts with BA_SK = -1 (BA_CODE missing from ref.balancing_authority)'
 FROM GRIDWATCH.DW.FACT_BA_HOUR
-UNION ALL SELECT 'FACT_NYISO_ZONE_HOUR.unknown_zone', 'nyiso_zone_hour', 0, COUNT_IF(ZONE_SK = -1),
-       'facts with ZONE_SK = -1 (PTID / zone missing from ref.nyiso_zone)'
-FROM GRIDWATCH.DW.FACT_NYISO_ZONE_HOUR
-UNION ALL SELECT 'FACT_NODE_PRICE_HOUR.unknown_node', 'node_price_hour', 0, COUNT_IF(NODE_SK = -1),
+UNION ALL SELECT 'FACT_NYISO_ZONE_HOUR.unknown_zone', 'nyiso_zone_hour', 0, COALESCE(COUNT_IF(ZONE_SK = -1), 0),
+       'facts with ZONE_SK = -1 (PTID / zone missing from ref.nyiso_zone); the NYISO system total is not a zone'
+FROM GRIDWATCH.DW.FACT_NYISO_ZONE_HOUR WHERE ZONE <> 'NYISO'
+UNION ALL SELECT 'FACT_NODE_PRICE_HOUR.unknown_node', 'node_price_hour', 0, COALESCE(COUNT_IF(NODE_SK = -1), 0),
        'facts with NODE_SK = -1 (PTID missing from ref.price_node)'
 FROM GRIDWATCH.DW.FACT_NODE_PRICE_HOUR
 -- no double counting: EIA regional totals sum BAs already in the fact
@@ -99,11 +99,11 @@ WHERE COALESCE(b.IS_REGION, FALSE)
                     'SW', 'TEN', 'TEX')
 -- local time computed in Snowflake (CONVERT_TIMEZONE with DIM_BA.TIME_ZONE) = Gold local time
 UNION ALL SELECT 'FACT_BA_HOUR.local_time_mismatch', 'ba_hour', 0,
-       COUNT_IF(DATE_KEY <> TO_NUMBER(TO_CHAR(LOCAL_DATE, 'YYYYMMDD')) OR HOUR_KEY <> LOCAL_HOUR),
+       COALESCE(COUNT_IF(DATE_KEY <> TO_NUMBER(TO_CHAR(LOCAL_DATE, 'YYYYMMDD')) OR HOUR_KEY <> LOCAL_HOUR), 0),
        'DATE_KEY / HOUR_KEY differ from Gold LOCAL_DATE / LOCAL_HOUR (time zone or DST bug)'
 FROM GRIDWATCH.DW.FACT_BA_HOUR WHERE LOCAL_DATE IS NOT NULL AND LOCAL_HOUR IS NOT NULL
 UNION ALL SELECT 'FACT_NYISO_ZONE_HOUR.local_time_mismatch', 'nyiso_zone_hour', 0,
-       COUNT_IF(DATE_KEY <> TO_NUMBER(TO_CHAR(LOCAL_DATE, 'YYYYMMDD')) OR HOUR_KEY <> LOCAL_HOUR),
+       COALESCE(COUNT_IF(DATE_KEY <> TO_NUMBER(TO_CHAR(LOCAL_DATE, 'YYYYMMDD')) OR HOUR_KEY <> LOCAL_HOUR), 0),
        'DATE_KEY / HOUR_KEY (America/New_York) differ from Gold LOCAL_DATE / LOCAL_HOUR'
 FROM GRIDWATCH.DW.FACT_NYISO_ZONE_HOUR WHERE LOCAL_DATE IS NOT NULL AND LOCAL_HOUR IS NOT NULL
 UNION ALL SELECT 'facts.orphan_date_key', '*', 0, COUNT(*),
@@ -115,19 +115,19 @@ FROM (
 ) f
 WHERE NOT EXISTS (SELECT 1 FROM GRIDWATCH.DW.DIM_DATE d WHERE d.DATE_KEY = f.DATE_KEY)
 -- SCD2 integrity: versions of one natural key never overlap; at most one is current
-UNION ALL SELECT 'DIM_BA.scd2_overlaps', 'balancing_authority', 0, COUNT_IF(NXT < VALID_TO),
+UNION ALL SELECT 'DIM_BA.scd2_overlaps', 'balancing_authority', 0, COALESCE(COUNT_IF(NXT < VALID_TO), 0),
        'versions whose VALID_TO is after the next VALID_FROM'
 FROM (SELECT VALID_TO, LEAD(VALID_FROM) OVER (PARTITION BY BA_CODE ORDER BY VALID_FROM) AS NXT
       FROM GRIDWATCH.DW.DIM_BA WHERE BA_SK > 0)
-UNION ALL SELECT 'DIM_NYISO_ZONE.scd2_overlaps', 'nyiso_zone', 0, COUNT_IF(NXT < VALID_TO),
+UNION ALL SELECT 'DIM_NYISO_ZONE.scd2_overlaps', 'nyiso_zone', 0, COALESCE(COUNT_IF(NXT < VALID_TO), 0),
        'versions whose VALID_TO is after the next VALID_FROM'
 FROM (SELECT VALID_TO, LEAD(VALID_FROM) OVER (PARTITION BY PTID ORDER BY VALID_FROM) AS NXT
       FROM GRIDWATCH.DW.DIM_NYISO_ZONE WHERE ZONE_SK > 0)
-UNION ALL SELECT 'DIM_PRICE_NODE.scd2_overlaps', 'price_node', 0, COUNT_IF(NXT < VALID_TO),
+UNION ALL SELECT 'DIM_PRICE_NODE.scd2_overlaps', 'price_node', 0, COALESCE(COUNT_IF(NXT < VALID_TO), 0),
        'versions whose VALID_TO is after the next VALID_FROM'
 FROM (SELECT VALID_TO, LEAD(VALID_FROM) OVER (PARTITION BY PTID ORDER BY VALID_FROM) AS NXT
       FROM GRIDWATCH.DW.DIM_PRICE_NODE WHERE NODE_SK > 0)
-UNION ALL SELECT 'BRIDGE_BA_WEATHER.scd2_overlaps', 'ba_weather_weight', 0, COUNT_IF(NXT < VALID_TO),
+UNION ALL SELECT 'BRIDGE_BA_WEATHER.scd2_overlaps', 'ba_weather_weight', 0, COALESCE(COUNT_IF(NXT < VALID_TO), 0),
        'versions whose VALID_TO is after the next VALID_FROM'
 FROM (SELECT VALID_TO, LEAD(VALID_FROM) OVER (PARTITION BY BA_CODE, POINT_ID ORDER BY VALID_FROM) AS NXT
       FROM GRIDWATCH.DW.BRIDGE_BA_WEATHER)
@@ -374,8 +374,8 @@ BEGIN
             || ' QUALIFY ROW_NUMBER() OVER (PARTITION BY ' || v_keys || ' ORDER BY ' || v_version
             || ' DESC NULLS LAST, RUN_ID DESC, FILE_NAME DESC, FILE_ROW DESC) = 1) WHERE RUN_ID = ' || v_run || ')';
       IF (v_type = 'BOOLEAN') THEN
-        v_agg_x := 'COUNT_IF(x.' || v_col || ')';
-        v_agg_d := 'COUNT_IF(d.' || v_col || ')';
+        v_agg_x := 'COALESCE(COUNT_IF(x.' || v_col || '), 0)';
+        v_agg_d := 'COALESCE(COUNT_IF(d.' || v_col || '), 0)';
       ELSE
         v_agg_x := 'SUM(x.' || v_col || ')';
         v_agg_d := 'SUM(d.' || v_col || ')';
@@ -400,7 +400,7 @@ BEGIN
     FROM GRIDWATCH.OPS.V_INTEGRITY_CHECKS;
   END IF;
 
-  SELECT COUNT(*), COUNT_IF(NOT PASSED) INTO :v_n, :v_failed
+  SELECT COUNT(*), COALESCE(COUNT_IF(NOT PASSED), 0) INTO :v_n, :v_failed
   FROM GRIDWATCH.OPS.RECONCILIATION WHERE CHECK_ID = :v_check_id;
   RETURN OBJECT_CONSTRUCT('check_id', v_check_id, 'run_id', P_RUN_ID, 'checks', v_n,
                           'failed', v_failed);
