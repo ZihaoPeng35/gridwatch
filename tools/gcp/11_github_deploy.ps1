@@ -36,13 +36,20 @@ Invoke-Gcloud iam service-accounts add-iam-policy-binding $saEmail `
 
 foreach ($role in @("roles/cloudbuild.builds.editor", "roles/run.developer",
         "roles/artifactregistry.writer", "roles/serviceusage.serviceUsageConsumer",
-        "roles/logging.viewer")) {
+        "roles/logging.viewer",
+        # gcloud builds submit lists the project's buckets to check that the default source
+        # bucket is ours; bucketViewer sees bucket metadata only, never objects.
+        "roles/storage.bucketViewer")) {
     Invoke-Gcloud projects add-iam-policy-binding $Project --member="serviceAccount:$saEmail" `
         --role=$role --condition=None | Out-Null
 }
 # Cloud Build source uploads: admin on the build-source bucket only, not on project storage.
 Invoke-Gcloud storage buckets add-iam-policy-binding "gs://${Project}_cloudbuild" `
     --member="serviceAccount:$saEmail" --role="roles/storage.admin" | Out-Null
+# Cloud Build runs the build as the Compute Engine default account: actAs on that one only.
+Invoke-Gcloud iam service-accounts add-iam-policy-binding `
+    "$number-compute@developer.gserviceaccount.com" `
+    --role="roles/iam.serviceAccountUser" --member="serviceAccount:$saEmail" | Out-Null
 # Updating a job that runs as gridwatch-poller requires actAs on that account only.
 Invoke-Gcloud iam service-accounts add-iam-policy-binding `
     "$PollerSA@$Project.iam.gserviceaccount.com" `
