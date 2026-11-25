@@ -138,7 +138,8 @@ GROUP BY entity, period_utc, fetched_at_utc""",
         "weather_normalized",
         "weather_hour",
         f"""SELECT point_id, {_TS} AS ts_utc,
-       CASE WHEN dataset = 'forecast_d1' THEN 'forecast_d1' ELSE 'actual' END AS kind,
+       CASE dataset WHEN 'forecast_d1' THEN 'forecast_d1' WHEN 'era5' THEN 'era5'
+            ELSE 'actual' END AS kind,
        temp_f, coalesce(model, source) AS source,
        element_at(split(_file, '/'), -1) AS source_file, {_ASOF}, row_num
 FROM batch_src WHERE point_id IS NOT NULL AND ts_utc IS NOT NULL""",
@@ -183,6 +184,14 @@ def setup(spark, catalog: str = c.CATALOG, prefix: str = c.SCHEMA_PREFIX) -> Non
     spark.conf.set("spark.sql.session.timeZone", "UTC")
     for stmt in c.all_ddl(catalog, prefix):
         spark.sql(stmt)
+    # Additive schema evolution: CREATE TABLE IF NOT EXISTS never adds a column that a later
+    # contract version introduced, so add missing columns in place (never drop or retype).
+    for spec in [*c.SILVER.values(), *c.GOLD.values(), c.STREAM_BATCHES]:
+        have = {f.name for f in spark.table(spec.fqn(catalog, prefix)).schema.fields}
+        missing = [(n, t) for n, t in spec.columns if n not in have]
+        if missing:
+            cols = ", ".join(f"{n} {t}" for n, t in missing)
+            spark.sql(f"ALTER TABLE {spec.fqn(catalog, prefix)} ADD COLUMNS ({cols})")
     bronze = c.schema("bronze", catalog, prefix)
     for s in STREAMS:
         spark.sql(

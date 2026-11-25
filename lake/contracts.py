@@ -197,9 +197,10 @@ GOLD: dict[str, TableSpec] = {
                 ("abs_pct_error", D),
                 ("is_outlier", B),
                 ("dq_suspect", B),
-                ("temp_actual_f", D),
-                ("temp_forecast_f", D),
-                ("temp_error_f", D),
+                ("temp_actual_f", D),  # NOAA ISD station observation (Q1/Q4 regimes)
+                ("temp_forecast_f", D),  # Open-Meteo GFS, issued the day before
+                ("temp_era5_f", D),  # ERA5 reanalysis: the gridded "actual" for Q2
+                ("temp_error_f", D),  # temp_forecast_f - temp_era5_f (grid vs grid)
                 ("regime_key", INT),
                 ("revision_count", INT),
                 ("source", S),

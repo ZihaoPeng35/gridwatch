@@ -12,6 +12,10 @@ Conventions (docs/interfaces.md): hourly rows join on `hour_start_utc`; error = 
 actual; abs_pct_error = |error| / actual; outlier > 50 %; the temperature for an hour is the
 population-weighted value at `hour_end_utc`; local fields use the BA's IANA time zone.
 
+Temperatures: `temp_actual_f` = NOAA ISD station observations (drives the regime used by Q1 and
+Q4); `temp_error_f` = day-ahead forecast - ERA5, both gridded, so Q2 measures forecast error and
+not the station-versus-grid offset (urban heat, elevation, coast) between two kinds of data.
+
 Norm levels in `ba_error_norm` (Q4 "historical norm for similar weather"):
   (month, local_hour, regime_key)   exact, used when n_hours >= NORM_MIN_HOURS
   (month, local_hour NULL, regime)  all hours of that month and weather regime
@@ -115,19 +119,23 @@ measured AS (
          b.forecast_mw - b.demand_mw AS error_mw,
          {_abs_pct("b.forecast_mw", "b.demand_mw")} AS abs_pct_error,
          ta.temp_f AS temp_actual_f,
-         tf.temp_f AS temp_forecast_f
+         tf.temp_f AS temp_forecast_f,
+         te.temp_f AS temp_era5_f
   FROM base b
   LEFT JOIN ba_temp ta ON ta.ba_code = b.ba_code AND ta.ts_utc = b.hour_end_utc
                       AND ta.kind = 'actual'
   LEFT JOIN ba_temp tf ON tf.ba_code = b.ba_code AND tf.ts_utc = b.hour_end_utc
                       AND tf.kind = 'forecast_d1'
+  LEFT JOIN ba_temp te ON te.ba_code = b.ba_code AND te.ts_utc = b.hour_end_utc
+                      AND te.kind = 'era5'
 )
 SELECT m.ba_code, m.hour_start_utc, m.hour_end_utc, m.local_date, m.local_hour,
        {season} AS season,
        m.demand_mw, m.forecast_mw, m.error_mw, m.abs_pct_error,
        coalesce(m.abs_pct_error > {OUTLIER_ABS_PCT}, false) AS is_outlier,
        coalesce(q.dq_suspect, false) AS dq_suspect,
-       m.temp_actual_f, m.temp_forecast_f, m.temp_forecast_f - m.temp_actual_f AS temp_error_f,
+       m.temp_actual_f, m.temp_forecast_f, m.temp_era5_f,
+       m.temp_forecast_f - m.temp_era5_f AS temp_error_f,
        {regime} AS regime_key,
        m.revision_count, m.source, current_timestamp() AS updated_utc
 FROM measured m
