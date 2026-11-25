@@ -1,0 +1,204 @@
+{
+ "exported_at_utc": "2026-11-25T19:56:39+00:00",
+ "layer_counts": [
+  {
+   "layer": "bronze",
+   "table_name": "nyiso_normalized",
+   "row_count": "8463016"
+  },
+  {
+   "layer": "bronze",
+   "table_name": "eia_normalized",
+   "row_count": "1292788"
+  },
+  {
+   "layer": "silver",
+   "table_name": "eia_ba_hour",
+   "row_count": "16459"
+  },
+  {
+   "layer": "silver",
+   "table_name": "nyiso_load_5min",
+   "row_count": "27500"
+  },
+  {
+   "layer": "silver",
+   "table_name": "nyiso_load_forecast_hour",
+   "row_count": "17280"
+  },
+  {
+   "layer": "silver",
+   "table_name": "nyiso_lbmp_5min",
+   "row_count": "37710"
+  },
+  {
+   "layer": "silver",
+   "table_name": "nyiso_dam_lbmp_hour",
+   "row_count": "3600"
+  },
+  {
+   "layer": "silver",
+   "table_name": "weather_hour",
+   "row_count": "0"
+  },
+  {
+   "layer": "gold",
+   "table_name": "ba_hour",
+   "row_count": "4322"
+  },
+  {
+   "layer": "gold",
+   "table_name": "nyiso_zone_hour",
+   "row_count": "900"
+  },
+  {
+   "layer": "gold",
+   "table_name": "node_price_hour",
+   "row_count": "0"
+  },
+  {
+   "layer": "gold",
+   "table_name": "ba_error_norm",
+   "row_count": "0"
+  },
+  {
+   "layer": "gold",
+   "table_name": "ba_quality",
+   "row_count": "0"
+  },
+  {
+   "layer": "gold",
+   "table_name": "live_alerts",
+   "row_count": "0"
+  }
+ ],
+ "stream_runs": [
+  {
+   "stream": "eia_region_data",
+   "batches": "2",
+   "rows_in": "1292788",
+   "inserted": "16459",
+   "updated": "1279",
+   "first_batch_utc": "2026-11-25T19:49:03.625Z",
+   "last_batch_utc": "2026-11-25T19:49:20.941Z",
+   "lag_p50_min": "-730.7",
+   "lag_p90_min": "9349.1"
+  },
+  {
+   "stream": "nyiso_damlbmp_zone",
+   "batches": "1",
+   "rows_in": "3600",
+   "inserted": "3600",
+   "updated": "0",
+   "first_batch_utc": "2026-11-25T19:48:39.466Z",
+   "last_batch_utc": "2026-11-25T19:48:39.466Z",
+   "lag_p50_min": "-1931.4",
+   "lag_p90_min": "-1931.4"
+  },
+  {
+   "stream": "nyiso_isolf",
+   "batches": "1",
+   "rows_in": "17280",
+   "inserted": "17280",
+   "updated": "0",
+   "first_batch_utc": "2026-11-25T19:48:51.539Z",
+   "last_batch_utc": "2026-11-25T19:48:51.539Z",
+   "lag_p50_min": "-9131.2",
+   "lag_p90_min": "-9131.2"
+  },
+  {
+   "stream": "nyiso_pal",
+   "batches": "4",
+   "rows_in": "3488177",
+   "inserted": "27500",
+   "updated": "0",
+   "first_batch_utc": "2026-11-25T19:46:22.142Z",
+   "last_batch_utc": "2026-11-25T19:53:32.935Z",
+   "lag_p50_min": "20.9",
+   "lag_p90_min": "10986.4"
+  },
+  {
+   "stream": "nyiso_realtime_zone",
+   "batches": "4",
+   "rows_in": "4953959",
+   "inserted": "37710",
+   "updated": "195",
+   "first_batch_utc": "2026-11-25T19:47:23.734Z",
+   "last_batch_utc": "2026-11-25T19:53:46.225Z",
+   "lag_p50_min": "-128.9",
+   "lag_p90_min": "10967.4"
+  }
+ ],
+ "revisions": [
+  {
+   "t": "eia_ba_hour",
+   "keys": "16459",
+   "revised_keys": "1279",
+   "max_revisions": "1"
+  },
+  {
+   "t": "nyiso_lbmp_5min",
+   "keys": "37710",
+   "revised_keys": "195",
+   "max_revisions": "1"
+  },
+  {
+   "t": "nyiso_load_5min",
+   "keys": "27500",
+   "revised_keys": "0",
+   "max_revisions": "0"
+  }
+ ],
+ "bronze_sightings": [
+  {
+   "dataset": "damlbmp_zone",
+   "sightings": "3600",
+   "distinct_keys": "3600",
+   "sightings_per_key": "1.0",
+   "file_versions": "10"
+  },
+  {
+   "dataset": "isolf",
+   "sightings": "17280",
+   "distinct_keys": "4320",
+   "sightings_per_key": "4.0",
+   "file_versions": "10"
+  },
+  {
+   "dataset": "pal",
+   "sightings": "3488177",
+   "distinct_keys": "27500",
+   "sightings_per_key": "126.8",
+   "file_versions": "2204"
+  },
+  {
+   "dataset": "realtime_zone",
+   "sightings": "4953959",
+   "distinct_keys": "37710",
+   "sightings_per_key": "131.4",
+   "file_versions": "2163"
+  }
+ ],
+ "lookahead_price_revisions": [
+  {
+   "was_lookahead": "false",
+   "intervals": "25320",
+   "price_changed": "60",
+   "mean_abs_change_usd": "0.0"
+  },
+  {
+   "was_lookahead": "true",
+   "intervals": "12390",
+   "price_changed": "11267",
+   "mean_abs_change_usd": "9.67"
+  }
+ ],
+ "cross_source": [
+  {
+   "hours": "71",
+   "mean_abs_diff_mw": "65.3",
+   "mean_abs_diff_pct": "0.411",
+   "max_abs_diff_mw": "180.4"
+  }
+ ]
+}

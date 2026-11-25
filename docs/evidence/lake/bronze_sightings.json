@@ -1,0 +1,30 @@
+[
+ {
+  "dataset": "damlbmp_zone",
+  "sightings": "3600",
+  "distinct_keys": "3600",
+  "sightings_per_key": "1.0",
+  "file_versions": "10"
+ },
+ {
+  "dataset": "isolf",
+  "sightings": "17280",
+  "distinct_keys": "4320",
+  "sightings_per_key": "4.0",
+  "file_versions": "10"
+ },
+ {
+  "dataset": "pal",
+  "sightings": "3488177",
+  "distinct_keys": "27500",
+  "sightings_per_key": "126.8",
+  "file_versions": "2204"
+ },
+ {
+  "dataset": "realtime_zone",
+  "sightings": "4953959",
+  "distinct_keys": "37710",
+  "sightings_per_key": "131.4",
+  "file_versions": "2163"
+ }
+]

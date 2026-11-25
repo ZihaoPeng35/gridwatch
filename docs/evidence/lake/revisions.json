@@ -1,0 +1,20 @@
+[
+ {
+  "t": "eia_ba_hour",
+  "keys": "16459",
+  "revised_keys": "1279",
+  "max_revisions": "1"
+ },
+ {
+  "t": "nyiso_lbmp_5min",
+  "keys": "37710",
+  "revised_keys": "195",
+  "max_revisions": "1"
+ },
+ {
+  "t": "nyiso_load_5min",
+  "keys": "27500",
+  "revised_keys": "0",
+  "max_revisions": "0"
+ }
+]
