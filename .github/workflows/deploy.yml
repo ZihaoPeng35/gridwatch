@@ -1,0 +1,63 @@
+# Continuous deployment of the Cloud Run jobs (pollers, volume-sync, backfill).
+# Runs only after the `ci` workflow succeeded on main. Authenticates to GCP with Workload
+# Identity Federation: GitHub's OIDC token is exchanged for a short-lived token of the
+# gridwatch-deployer service account, so no key file exists anywhere.
+# Repository variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   GCP_PROJECT, GCP_WIF_PROVIDER, GCP_DEPLOY_SA   (created by tools/gcp/11_github_deploy.ps1)
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      vars.GCP_WIF_PROVIDER != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    env:
+      REGION: us-central1
+      IMAGE: us-central1-docker.pkg.dev/${{ vars.GCP_PROJECT }}/gridwatch/poller
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build the image with Cloud Build
+        id: build
+        run: |
+          TAG="$(git rev-parse --short HEAD)"
+          echo "ref=${IMAGE}:${TAG}" >> "$GITHUB_OUTPUT"
+          gcloud builds submit . --tag="${IMAGE}:${TAG}" --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT }}"
+
+      - name: Point every job at the new image
+        run: |
+          for job in nyiso-poller eia-poller volume-sync backfill; do
+            if gcloud run jobs describe "$job" --region="$REGION" \
+                 --project="${{ vars.GCP_PROJECT }}" >/dev/null 2>&1; then
+              gcloud run jobs update "$job" --image="${{ steps.build.outputs.ref }}" \
+                --region="$REGION" --project="${{ vars.GCP_PROJECT }}" --quiet
+              echo "updated $job"
+            fi
+          done

@@ -14,7 +14,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,ref,snowflake,app]"
       - name: Ruff lint
         run: ruff check .
       - name: Ruff format check

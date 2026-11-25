@@ -46,4 +46,6 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # No sys.exit(): on Databricks serverless even SystemExit(0) marks the task as failed.
+    # Failures raise, which fails the task as it should.
+    main()

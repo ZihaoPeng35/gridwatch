@@ -61,6 +61,7 @@ class LiveStream:
     bronze: str  # bronze table name
     silver: str  # lake.contracts.SILVER key
     select: str  # SQL over view `batch_src` producing lake.contracts.source_columns(spec)
+    lag_filter: str | None = None  # rows that are actuals (lag = now - newest actual); None = n/a
 
 
 STREAMS: tuple[LiveStream, ...] = (
@@ -74,6 +75,7 @@ STREAMS: tuple[LiveStream, ...] = (
        (minute({_TS}) % 5 = 0 AND second({_TS}) = 0) AS is_on_grid,
        source_file, {_ASOF}, row_num
 FROM batch_src WHERE ptid IS NOT NULL AND ts_utc IS NOT NULL""",
+        lag_filter="true",
     ),
     *(
         LiveStream(
@@ -86,6 +88,7 @@ FROM batch_src WHERE ptid IS NOT NULL AND ts_utc IS NOT NULL""",
        '{level}' AS level, lbmp_usd_mwh, mcl_usd_mwh, mcc_usd_mwh, is_lookahead,
        date_format({_TS}, 'yyyy-MM') AS interval_month, source_file, {_ASOF}, row_num
 FROM batch_src WHERE ptid IS NOT NULL AND ts_utc IS NOT NULL""",
+            lag_filter="NOT is_lookahead",
         )
         for ds, level in (("realtime_zone", "zone"), ("realtime_gen", "gen"))
     ),
@@ -126,6 +129,7 @@ FROM batch_src WHERE ts_utc IS NOT NULL AND {_ISOLF_CASE} IS NOT NULL""",
        CAST(fetched_at_utc AS TIMESTAMP) AS as_of_utc, max(row_num) AS row_num
 FROM batch_src WHERE entity IS NOT NULL AND period_utc IS NOT NULL
 GROUP BY entity, period_utc, fetched_at_utc""",
+        lag_filter="demand_mw IS NOT NULL",
     ),
     LiveStream(
         "weather_live",
@@ -138,6 +142,7 @@ GROUP BY entity, period_utc, fetched_at_utc""",
        temp_f, coalesce(model, source) AS source,
        element_at(split(_file, '/'), -1) AS source_file, {_ASOF}, row_num
 FROM batch_src WHERE point_id IS NOT NULL AND ts_utc IS NOT NULL""",
+        lag_filter="kind = 'actual'",
     ),
 )
 
@@ -267,10 +272,17 @@ def make_batch_handler(spark_session_of, s: LiveStream, catalog: str, prefix: st
         if result:
             r = result[0].asDict()
             ins, upd = int(r.get("num_inserted_rows", 0)), int(r.get("num_updated_rows", 0))
-        lag = (datetime.now(UTC).replace(tzinfo=None) - stats["hi"]).total_seconds()
+        newest, lag = stats["hi"], "NULL"
+        if s.lag_filter is not None:
+            newest = spark.sql(
+                f"SELECT max({spec.event_col}) AS m FROM silver_src WHERE {s.lag_filter}"
+            ).collect()[0]["m"]
+            if newest is not None:
+                lag = f"{(datetime.now(UTC).replace(tzinfo=None) - newest).total_seconds():.1f}"
+        newest_sql = _sql_ts(newest) if newest is not None else "NULL"
         spark.sql(
             f"INSERT INTO {ops} VALUES ('{s.name}', {batch_id}, current_timestamp(), {rows_in}, "
-            f"{ins}, {upd}, {_sql_ts(stats['hi'])}, {lag:.1f})"
+            f"{ins}, {upd}, {newest_sql}, {lag})"
         )
 
     return handle

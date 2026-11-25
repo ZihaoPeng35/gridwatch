@@ -21,7 +21,12 @@ foreach ($s in @($Schedule, $EiaSchedule)) {
     $lines += "scheduler $s : $st"
 }
 $cut = (Get-Date).ToUniversalTime().AddHours(-$Hours).ToString("yyyy-MM-ddTHH:mm:ss")
-foreach ($j in @($Job, $EiaJob)) {
+foreach ($s in @("volume-sync-every-5-min")) {
+    $st = & gcloud scheduler jobs describe $s --location=$Region --project=$Project `
+        --format="value(state,lastAttemptTime)" 2>$null
+    if ($st) { $lines += "scheduler $s : $st" }
+}
+foreach ($j in @($Job, $EiaJob, "volume-sync")) {
     $ex = & gcloud run jobs executions list --job=$j --region=$Region --project=$Project --limit=500 `
         --format="value(metadata.creationTimestamp,status.succeededCount,status.failedCount)" 2>&1
     $rows = @($ex | Where-Object { $_ -match '^\d{4}-' -and $_ -ge $cut })
@@ -29,5 +34,9 @@ foreach ($j in @($Job, $EiaJob)) {
     $newest = ($rows | Select-Object -First 1)
     $lines += "job $j : executions=$($rows.Count) failed=$($failed.Count) newest=$newest"
 }
+# Backfill executions: running / succeeded / failed tasks per execution.
+$bf = & gcloud run jobs executions list --job=backfill --region=$Region --project=$Project --limit=10 `
+    --format="value(metadata.name,metadata.creationTimestamp,status.runningCount,status.succeededCount,status.failedCount,status.completionTime)" 2>$null
+foreach ($row in @($bf)) { if ($row) { $lines += "backfill $row" } }
 $lines += "bucket: $(& gcloud storage du -s "gs://$Bucket" --project=$Project 2>&1)"
 $lines | Tee-Object -FilePath (Join-Path $logDir "status.txt")

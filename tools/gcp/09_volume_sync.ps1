@@ -32,7 +32,8 @@ foreach ($t in @($Topic, $EiaTopic)) {
 
 # Comma-separated values go through a custom delimiter (^@^) so gcloud keeps them intact.
 $envVars = "^@^GRIDWATCH_GCS_BUCKET=$Bucket@GRIDWATCH_VOLUME_ROOT=$volumeRoot" +
-    "@GRIDWATCH_SYNC_SUBSCRIPTIONS=$($subs -join ',')@GRIDWATCH_SYNC_RECONCILE=live" +
+    "@GRIDWATCH_SYNC_SUBSCRIPTIONS=$($subs -join ',')" +
+    "@GRIDWATCH_SYNC_RECONCILE=live,bronze/history/,reference/" +
     "@GRIDWATCH_SYNC_RECONCILE_WINDOW=5@GRIDWATCH_SYNC_EXPORT=exports/" +
     "@DATABRICKS_HOST=$DatabricksHost"
 Invoke-Gcloud run jobs deploy $SyncJob --image=$ref --region=$Region `
