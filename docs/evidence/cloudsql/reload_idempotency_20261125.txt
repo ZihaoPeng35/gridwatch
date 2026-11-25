@@ -1,0 +1,18 @@
+balancing_authority    inserted=0 closed=0 unchanged=86  {'unchanged': 86, 'retire_unchanged': 12}
+nyiso_zone             inserted=0 closed=0 unchanged=11  {'unchanged': 11}
+weather_point          inserted=0 closed=0 unchanged=120  {'unchanged': 120}
+ba_weather_weight      inserted=0 closed=0 unchanged=250  {'unchanged': 250}
+check ba_one_current_per_key                 ok
+check ba_time_zone_is_iana                   ok
+check forecasting_ba_has_current_weights     ok
+check nyiso_zone_count_is_11                 ok
+check weight_ba_is_known                     ok
+check weight_ba_is_not_region                ok
+check weight_one_current_per_key             ok
+check weight_sum_is_one_at_every_change      ok
+balancing_authority    rows=86    exists  reference/balancing_authority/20261125_dcf212f8ca7840b3.csv
+nyiso_zone             rows=11    exists  reference/nyiso_zone/20261125_8acb4b5279704af9.csv
+price_node             rows=0     exists  reference/price_node/20261125_4f57c03b52140c5f.csv
+weather_point          rows=120   exists  reference/weather_point/20261125_32421396eb514366.csv
+ba_weather_weight      rows=250   exists  reference/ba_weather_weight/20261125_f70aa0106f4a67fb.csv
+Step 12 done. Stop the instance when idle: gcloud sql instances patch gridwatch-ref --activation-policy=NEVER

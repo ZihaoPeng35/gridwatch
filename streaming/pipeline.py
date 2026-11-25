@@ -202,7 +202,7 @@ def refresh_reference(spark, volume: str, catalog: str, prefix: str, dbutils=Non
         files = _list_csv(f"{volume}/reference/{t}", dbutils)
         if not files:
             continue
-        newest = sorted(files)[-1]
+        newest = max(files)[1]  # latest modification time; names only sort within a day
         types = dict(col.strip().rsplit(" ", 1) for col in cols.split(","))
         df = spark.read.option("header", True).csv(newest)
         exprs = [
@@ -217,17 +217,25 @@ def refresh_reference(spark, volume: str, catalog: str, prefix: str, dbutils=Non
     return loaded
 
 
-def _list_csv(path: str, dbutils) -> list[str]:
+def _list_csv(path: str, dbutils) -> list[tuple[float, str]]:
+    """(modification time, path) of the CSV files in a directory; missing dir = []."""
     import os
 
     if dbutils is not None:
         try:
-            return [f.path for f in dbutils.fs.ls(path) if f.path.endswith(".csv")]
+            return [
+                (f.modificationTime / 1000, f.path) for f in dbutils.fs.ls(path)
+                if f.path.endswith(".csv")
+            ]  # fmt: skip
         except Exception:  # missing directory
             return []
     if not os.path.isdir(path):
         return []
-    return [f"{path}/{f}" for f in os.listdir(path) if f.endswith(".csv")]
+    return [
+        (os.path.getmtime(f"{path}/{f}"), f"{path}/{f}")
+        for f in os.listdir(path)
+        if f.endswith(".csv")
+    ]
 
 
 def _path_exists(path: str) -> bool:
