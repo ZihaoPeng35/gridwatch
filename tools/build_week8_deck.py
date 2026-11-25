@@ -1,6 +1,7 @@
 """Build the Week 8 check-in deck from docs/evidence/week8 (numbers are read, not typed).
 
     python tools/build_week8_deck.py   ->  docs/checkin/week8/GridWatch_Week8_Checkin.pptx
+                                           docs/checkin/week8/GridWatch_Week8_Checkin_presenter.pptx
 
 Style follows GridWatch_Intro.pptx: navy title slides, white content slides, light cards,
 amber accent, Calibri.
@@ -25,6 +26,7 @@ from ingest.eia import REGIONS as EIA_REGIONS
 ROOT = Path(__file__).resolve().parents[1]
 EV = ROOT / "docs" / "evidence" / "week8"
 OUT = ROOT / "docs" / "checkin" / "week8" / "GridWatch_Week8_Checkin.pptx"
+OUT_PRESENTER = OUT.with_name("GridWatch_Week8_Checkin_presenter.pptx")  # + hidden backup
 
 NAVY = RGBColor(0x12, 0x24, 0x38)
 NAVY_CARD = RGBColor(0x26, 0x3A, 0x4F)
@@ -181,7 +183,8 @@ def source_card(s, x, y, w, h, name, owner, live, rows):
          size=12.5, space_after=7)  # fmt: skip
 
 
-def build() -> Presentation:
+def build(presenter: bool = False) -> Presentation:
+    """3 slides to submit; presenter=True adds hidden backup slide 4 for Q&A."""
     prs = Presentation()
     prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
     blank = prs.slide_layouts[6]
@@ -405,10 +408,76 @@ def build() -> Presentation:
         "weather, and the live alert panel by December 11. Thank you."
     )
     footer(s, 3)
+    if presenter:
+        backup_data_sources(prs.slides.add_slide(blank), lag_min)
     return prs
+
+
+def backup_data_sources(s, lag_min: int) -> None:
+    """Hidden slide 4: answers to the data-source questions we expect in Q&A."""
+    s._element.set("show", "0")  # hidden: skipped in the slide show, reachable by "4 + Enter"
+    bg(s, WHITE)
+    text(s, 0.6, 0.18, 12.1, 0.35, "Backup  ·  hidden, shown only if asked", size=13,
+         bold=True, color=BLUE)  # fmt: skip
+    title(s, "Data-source questions we expect, with our answers")
+    eia_lag_min = round((ST.get("eia_lag_seconds_median") or 0) / 60)
+    cross = abs(S["crosscheck_actual_diff_pct_median"])
+    qa = [
+        ("Why two load sources?",
+         f"EIA-930 covers every BA that publishes a forecast (~{S['eia_bas_with_forecast']}), "
+         "2015 → now: Q1 and Q2. NYISO adds zone and node detail plus prices: Q3, Q4 and the "
+         f"volume. They agree: EIA's NYIS = NYISO's load within {cross:.2f}% over "
+         f"{fmt_int(S['crosscheck_hours'])} h."),
+        ("Is it really big data?",
+         "NYISO 5-min node prices since Jan 2005: 261 monthly zips, 12.0 GB zipped, ~63 GB raw, "
+         "~1 B rows (Sep 2026 alone: 6.58 M rows). Plus 3.7 GB of EIA-930 history and two live "
+         "streams."),
+        ("Is polling every 5 min streaming?",
+         "Poll → file + Pub/Sub event → Databricks Structured Streaming, checkpointed, "
+         "trigger(availableNow) every ~5 min. Same pattern as the course's CTA Train Tracker; "
+         "the TA and instructor confirmed it counts."),
+        ("Is a value final when we first see it?",
+         "No. EIA revises after posting and NYISO posts look-ahead prices that change later. "
+         "We key on (entity, interval), MERGE so the latest revision wins, land each new version "
+         "as its own content-hashed file, and re-read EIA's last 48 h."),
+        ("How fresh is the live data?",
+         f"Measured by the stream itself: NYISO 5-min load arrives ~{lag_min} min after real "
+         f"time; the newest EIA-930 hour is ~{eia_lag_min} min old when we poll. Fine for an "
+         "alert panel, not for dispatch."),
+        ("Missing values and outliers?",
+         f"EIA-930: {S['eia_demand_null_pct']:.1f}% blank demand cells, "
+         f"{fmt_int(S['eia_outlier_rows_gt50pct'])} hourly outliers (>50% off); EIA's imputed "
+         f"columns sit beside the raw ones. {n_suspect} BAs with persistent >10% bias are "
+         "reporting artefacts: flagged, not ranked."),
+        ("Time zones and DST?",
+         "NYISO names files by Eastern date and Cloud Run runs in UTC, so dates are built in "
+         "America/New_York. The EST/EDT column resolves the repeated 1 AM on Nov 1; keys are "
+         "stored in UTC. A normal day has ~292 timestamps: 288 + off-grid readings."),
+        ("How does weather map to a BA?",
+         "Each BA gets weather points weighted by Census city population (BRIDGE_BA_WEATHER, "
+         "SCD2). Actuals come from ERA5; archived forecasts only exist from 2021, so Q2 covers "
+         "2021–2026 while Q1 covers 2015–2026."),
+        ("Can we use and share this data?",
+         "EIA and NWS: public domain. Open-Meteo: CC BY 4.0, non-commercial tier. NYISO: public "
+         "but unlicensed, so academic use with attribution; raw files stay in our private "
+         "bucket, never in GitHub."),
+    ]  # fmt: skip
+    cw, chh, gap = 3.95, 1.75, 0.14
+    for i, (q, a) in enumerate(qa):
+        x, y = 0.6 + (i % 3) * (cw + gap), 1.42 + (i // 3) * (chh + 0.1)
+        box(s, x, y, cw, chh, fill=CARD)
+        text(s, x + 0.2, y + 0.1, cw - 0.4, 0.35, q, size=14, bold=True, color=BLUE)
+        text(s, x + 0.2, y + 0.47, cw - 0.4, chh - 0.52, a, size=11.5)
+    s.notes_slide.notes_text_frame.text = (
+        "Backup slide, hidden. Jump here only if the professor asks about the data sources: "
+        "during the slide show, type 4 and press Enter; type 3 and Enter to go back."
+    )
+    footer(s, 4)
 
 
 if __name__ == "__main__":
     OUT.parent.mkdir(parents=True, exist_ok=True)
     build().save(OUT)
+    build(presenter=True).save(OUT_PRESENTER)
     print(OUT)
+    print(OUT_PRESENTER)
