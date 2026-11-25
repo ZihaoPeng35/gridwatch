@@ -1,0 +1,145 @@
+# History batch: landed history files -> Bronze -> Silver MERGE -> Gold -> exports + EDA.
+# Manual job (no schedule). Every task is resumable; run a slice or a single task with e.g.
+#   databricks bundle run gridwatch_batch -p <profile> --params from=2024-01,to=2024-03
+#   databricks bundle run gridwatch_batch -p <profile> --only eia_balance
+#   databricks bundle run gridwatch_batch -p <profile> --only gold,export,eda
+# `max_chunks` caps the chunks each source task processes in one run (0 = all), so a long
+# backfill can be split into short runs that fit the Free Edition usage limits.
+# realtime_gen depends on realtime_zone: both write the same partitions of nyiso_lbmp_5min,
+# and Delta would reject two concurrent MERGEs into one partition.
+resources:
+  jobs:
+    gridwatch_batch:
+      name: gridwatch-batch
+      description: >-
+        History backfill into the shared Silver tables (lake.contracts.merge_sql), full Gold
+        rebuild with lake.gold, Parquet exports for Snowflake and an at-scale EDA profile.
+      max_concurrent_runs: 1
+      timeout_seconds: 21600
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: prefix
+          default: gridwatch
+        - name: from
+          default: ""
+        - name: to
+          default: ""
+        - name: max_chunks
+          default: "0"
+        - name: export_tables
+          default: ""
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+      tasks:
+        - task_key: eia_balance
+          environment_key: default
+          timeout_seconds: 7200
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "bronze,silver", "--sources", "eia_balance",
+              "--from", "{{job.parameters.from}}", "--to", "{{job.parameters.to}}",
+              "--max-chunks", "{{job.parameters.max_chunks}}"]
+        - task_key: nyiso_pal
+          environment_key: default
+          timeout_seconds: 7200
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "bronze,silver", "--sources", "nyiso_pal",
+              "--from", "{{job.parameters.from}}", "--to", "{{job.parameters.to}}",
+              "--max-chunks", "{{job.parameters.max_chunks}}"]
+        - task_key: nyiso_isolf
+          environment_key: default
+          timeout_seconds: 7200
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "bronze,silver", "--sources", "nyiso_isolf",
+              "--from", "{{job.parameters.from}}", "--to", "{{job.parameters.to}}",
+              "--max-chunks", "{{job.parameters.max_chunks}}"]
+        - task_key: nyiso_damlbmp_zone
+          environment_key: default
+          timeout_seconds: 7200
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "bronze,silver", "--sources", "nyiso_damlbmp_zone",
+              "--from", "{{job.parameters.from}}", "--to", "{{job.parameters.to}}",
+              "--max-chunks", "{{job.parameters.max_chunks}}"]
+        - task_key: nyiso_realtime_zone
+          environment_key: default
+          timeout_seconds: 7200
+          depends_on:
+            - task_key: nyiso_damlbmp_zone
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "bronze,silver", "--sources", "nyiso_realtime_zone",
+              "--from", "{{job.parameters.from}}", "--to", "{{job.parameters.to}}",
+              "--max-chunks", "{{job.parameters.max_chunks}}"]
+        - task_key: nyiso_realtime_gen
+          environment_key: default
+          timeout_seconds: 14400
+          depends_on:
+            - task_key: nyiso_realtime_zone
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "bronze,silver", "--sources", "nyiso_realtime_gen",
+              "--from", "{{job.parameters.from}}", "--to", "{{job.parameters.to}}",
+              "--max-chunks", "{{job.parameters.max_chunks}}"]
+        - task_key: weather
+          environment_key: default
+          timeout_seconds: 7200
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "bronze,silver", "--sources", "weather",
+              "--from", "{{job.parameters.from}}", "--to", "{{job.parameters.to}}",
+              "--max-chunks", "{{job.parameters.max_chunks}}"]
+        - task_key: gold
+          environment_key: default
+          timeout_seconds: 7200
+          depends_on:
+            - task_key: eia_balance
+            - task_key: nyiso_pal
+            - task_key: nyiso_isolf
+            - task_key: nyiso_realtime_gen
+            - task_key: weather
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "gold",
+              "--from", "{{job.parameters.from}}", "--to", "{{job.parameters.to}}"]
+        - task_key: export
+          environment_key: default
+          timeout_seconds: 3600
+          depends_on:
+            - task_key: gold
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "export", "--export-tables", "{{job.parameters.export_tables}}"]
+        - task_key: eda
+          environment_key: default
+          timeout_seconds: 3600
+          depends_on:
+            - task_key: gold
+          spark_python_task:
+            python_file: ../batch/history_job.py
+            parameters: [
+              "--root", "${workspace.file_path}", "--catalog", "{{job.parameters.catalog}}", "--prefix", "{{job.parameters.prefix}}",
+              "--steps", "eda"]

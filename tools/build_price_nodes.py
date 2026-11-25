@@ -26,13 +26,24 @@ WITH v AS (
   FROM workspace.gridwatch_silver.nyiso_lbmp_5min
   WHERE ptid IS NOT NULL AND name IS NOT NULL
   GROUP BY ptid, name, level
+), bounds AS (
+  SELECT min(first_seen) AS data_start, max(last_seen) AS data_end FROM v WHERE level = 'gen'
 ), ranked AS (
-  SELECT *, row_number() OVER (PARTITION BY ptid ORDER BY first_seen, node_name) AS version
-  FROM v
+  SELECT v.*, b.data_start, b.data_end,
+         row_number() OVER (PARTITION BY ptid ORDER BY first_seen, node_name) AS version,
+         count(*) OVER (PARTITION BY ptid) AS n_versions
+  FROM v CROSS JOIN bounds b
 )
 SELECT ptid, node_name, level,
-       CASE WHEN version = 1 THEN '2000-01-01T00:00:00Z'
+       -- in the data from its first week: assume it existed before (history start); else it
+       -- was commissioned when it first appeared
+       CASE WHEN version = 1 AND first_seen < data_start + INTERVAL 7 DAYS
+            THEN '2000-01-01T00:00:00Z'
             ELSE date_format(first_seen, "yyyy-MM-dd'T'HH:mm:ss'Z'") END AS valid_from,
+       -- last name of a ptid not published for 14 days: retired after its last interval
+       CASE WHEN version = n_versions AND last_seen < data_end - INTERVAL 14 DAYS
+            THEN date_format(last_seen + INTERVAL 5 MINUTES, "yyyy-MM-dd'T'HH:mm:ss'Z'")
+            ELSE '' END AS valid_to,
        date_format(first_seen, "yyyy-MM-dd'T'HH:mm:ss'Z'") AS first_seen_utc,
        date_format(last_seen, "yyyy-MM-dd'T'HH:mm:ss'Z'") AS last_seen_utc, intervals, version
 FROM ranked ORDER BY ptid, version
@@ -52,6 +63,9 @@ def main() -> int:
         w.writerows(rows)
     ptids = {r[0] for r in rows}
     renamed = sum(1 for r in rows if str(r[cols.index("version")]) != "1")
+    added = sum(1 for r in rows if not str(r[cols.index("valid_from")]).startswith("2000"))
+    retired = sum(1 for r in rows if r[cols.index("valid_to")])
+    print(f"commissioned after the data start: {added}; retired: {retired}")
     levels = {}
     for r in rows:
         levels[r[2]] = levels.get(r[2], 0) + 1

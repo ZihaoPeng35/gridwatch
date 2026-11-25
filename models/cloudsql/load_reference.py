@@ -159,9 +159,13 @@ def load_ba_weather_weight(cur, rows: list[dict]) -> Counter:
 
 
 def load_price_node(cur, rows: list[dict], as_of: datetime) -> Counter:
-    """Seed from the lakehouse node list (ptid,node_name,level[,valid_from])."""
+    """Seed from the lakehouse node list (ptid,node_name,level[,valid_from][,valid_to]).
+
+    Rows of one ptid are applied in valid_from order (a rename = a new version); a non-empty
+    valid_to retires the node (no longer published), closing its last version.
+    """
     c = Counter()
-    for r in sorted(rows, key=lambda r: int(r["ptid"])):
+    for r in sorted(rows, key=lambda r: (int(r["ptid"]), r.get("valid_from") or "")):
         when = ts(r["valid_from"]) if r.get("valid_from") else as_of
         c[
             _call(
@@ -170,6 +174,13 @@ def load_price_node(cur, rows: list[dict], as_of: datetime) -> Counter:
                 (int(r["ptid"]), r["node_name"], r["level"], when),
             )
         ] += 1
+        if r.get("valid_to"):
+            res = _call(
+                cur,
+                "SELECT ref.retire_price_node(%s::int, %s::timestamptz)",
+                (int(r["ptid"]), ts(r["valid_to"])),
+            )
+            c["closed" if res == "closed" else "retire_unchanged"] += 1
     return c
 
 

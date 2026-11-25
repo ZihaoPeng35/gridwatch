@@ -1,0 +1,8 @@
+source,chunks,files,bronze_rows,silver_rows,unparsed_ts,dst_ambiguous_rows_resolved,dst_gap_rows_dropped,duplicate_rows_deduped,rows_inserted,rows_updated
+eia_balance,23,23,6348533,6348533,0,0,0,0,6335520,13013
+nyiso_damlbmp_zone,12,4167,1500135,1500135,0,360,0,0,1496535,0
+nyiso_isolf,12,4167,599886,7198632,0,144,0,0,7181352,0
+nyiso_pal,12,4117,13258531,13258531,0,0,0,0,13237422,0
+nyiso_realtime_gen,36,1063,232217851,231998371,219480,71640,0,4464,225654283,0
+nyiso_realtime_zone,12,4166,18293850,18293850,0,4425,0,0,18256155,0
+weather,8,1030,7662480,7662480,0,0,0,0,5754768,0
