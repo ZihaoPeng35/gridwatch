@@ -1,0 +1,29 @@
+# Snowflake CLI project definition (v2) for the GridWatch Streamlit app.
+# Deploy from this directory (app/) with a role that may create Streamlit objects in GRIDWATCH.DW
+# (GRIDWATCH_LOADER in models/snowflake/00_bootstrap.sql):
+#   snow streamlit deploy gridwatch_app --replace --connection <your-connection>
+# Then let the read-only role open it:
+#   GRANT USAGE ON STREAMLIT GRIDWATCH.DW.GRIDWATCH_APP TO ROLE GRIDWATCH_RO;
+definition_version: 2
+entities:
+  gridwatch_app:
+    type: streamlit
+    identifier:
+      name: GRIDWATCH_APP
+      database: GRIDWATCH
+      schema: DW
+    title: "GridWatch: day-ahead load forecast misses"
+    comment: "ADSP 31011 GridWatch serving layer (Q1-Q4, data checks)"
+    query_warehouse: GRIDWATCH_WH
+    main_file: streamlit_app.py
+    stage: STREAMLIT
+    artifacts:
+      - streamlit_app.py
+      - environment.yml
+      - db.py
+      - queries.py
+      - dw_schema.py
+      - src: sql/*.sql
+        dest: sql/
+      - src: sql/checks/*.sql
+        dest: sql/checks/

@@ -13,7 +13,7 @@ Status legend: **live** (deployed), **agreed** (team signed off), **proposed** (
 | Cloud Run jobs | `nyiso-poller` (every 5 min), `eia-poller` (hourly at :20 UTC) | **live**; runtime SA `gridwatch-poller` |
 | Secret Manager | `eia-api-key` (us-central1 only: org location policy) | read only by `gridwatch-poller` |
 | GitHub | `ZihaoPeng35/gridwatch` (private) | CI: ruff + pytest on every push |
-| Snowflake trial | _TBD_ | 30-day trial; **write the expiry date here** when created |
+| Snowflake trial | project account (identifier only in `~/.snowflake/config.toml`) | created 2026-11-25, $400 credit, **expires ~2026-12-25** |
 | Databricks | Free Edition workspace _TBD_ | serverless only, `availableNow` trigger only |
 
 ## Stage 1 landing layout (proposed)
@@ -204,7 +204,7 @@ Each Silver table holds one row per natural key, and the latest version wins.
 | `ba_hour` | `ba_code, hour_start_utc` | `hour_end_utc, local_date DATE, local_hour INT, season STRING, demand_mw, forecast_mw, error_mw, abs_pct_error DOUBLE, is_outlier, dq_suspect BOOLEAN, temp_actual_f, temp_forecast_f, temp_error_f DOUBLE, regime_key INT, revision_count INT, source STRING, updated_utc TIMESTAMP`. Regional totals (`ingest.eia.REGIONS`) are excluded |
 | `nyiso_zone_hour` | `zone, hour_start_utc` | `ptid INT, hour_end_utc, local_date, local_hour, season, actual_mw DOUBLE, n_intervals INT, da_forecast_mw DOUBLE` (issued the day before), `error_mw, abs_pct_error, da_lbmp, rt_lbmp_avg, rt_minus_da DOUBLE, updated_utc` |
 | `node_price_hour` (Q3, trimmable) | `ptid, hour_start_utc` | `name, hour_end_utc, rt_lbmp_avg, rt_mcc_avg, rt_mcl_avg DOUBLE, n_intervals INT, updated_utc` |
-| `ba_error_norm` | `ba_code, month, local_hour, regime_key` | `n_hours INT, p50_abs_pct_error, p90_abs_pct_error DOUBLE, window_start, window_end DATE, updated_utc`. Uses non-outlier history only. If `n_hours < 20`, fall back to `(ba_code, month, regime_key)` |
+| `ba_error_norm` | `ba_code, month, local_hour, regime_key` | `n_hours INT, p50_abs_pct_error, p90_abs_pct_error DOUBLE, window_start, window_end DATE, updated_utc`. Uses non-outlier history only. Three levels: exact `(month, local_hour, regime_key)`; `local_hour` NULL = all hours of that month and regime; `regime_key` 0 = any weather. Use a level only when `n_hours >= 20`, in that order |
 | `ba_quality` | `ba_code` | `n_hours INT, bias_pct DOUBLE`; `dq_suspect BOOLEAN` (\|bias\| > 10 %); `updated_utc` |
 | `live_alerts` | `entity_type, entity, hour_start_utc` | `entity_type` ∈ `ba`, `nyiso_zone`; `abs_pct_error, norm_p90, ratio DOUBLE, temp_actual_f DOUBLE, regime_key INT, first_alerted_utc, updated_utc TIMESTAMP`. Alert when `abs_pct_error > norm_p90` and the hour is not an outlier |
 

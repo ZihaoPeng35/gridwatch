@@ -1,0 +1,12 @@
+# Packages for Streamlit in Snowflake (warehouse runtime, Snowflake Anaconda channel).
+# snowflake-snowpark-python is provided by the runtime. streamlit is pinned to a version SiS
+# offers that has st.fragment(run_every=...) for the Q4 auto-refresh; if `snow streamlit deploy`
+# reports the version as unsupported, pick one from the SiS version list or drop the pin (the app
+# then falls back to a manual "Refresh now" button).
+name: gridwatch_app
+channels:
+  - snowflake
+dependencies:
+  - streamlit=1.39.0
+  - pandas
+  - altair

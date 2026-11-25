@@ -14,7 +14,7 @@ population-weighted value at `hour_end_utc`; local fields use the BA's IANA time
 
 Norm levels in `ba_error_norm` (Q4 "historical norm for similar weather"):
   (month, local_hour, regime_key)   exact, used when n_hours >= NORM_MIN_HOURS
-  (month, local_hour = -1, regime)  all hours of that month and weather regime
+  (month, local_hour NULL, regime)  all hours of that month and weather regime
   (month, local_hour, regime = 0)   that month and hour in any weather (no temperature)
 """
 
@@ -239,7 +239,7 @@ def ba_error_norm_select(n: Names, history_end: str) -> str:
 SELECT ba_code, month, local_hour, regime_key, {agg}
 FROM src WHERE regime_key > 0 GROUP BY ba_code, month, local_hour, regime_key
 UNION ALL
-SELECT ba_code, month, -1 AS local_hour, regime_key, {agg}
+SELECT ba_code, month, CAST(NULL AS INT) AS local_hour, regime_key, {agg}
 FROM src WHERE regime_key > 0 GROUP BY ba_code, month, regime_key
 UNION ALL
 SELECT ba_code, month, local_hour, 0 AS regime_key, {agg}
@@ -265,7 +265,7 @@ ba_norm AS (
   LEFT JOIN {n.g("ba_error_norm")} e ON e.ba_code = b.entity AND e.month = b.month
        AND e.local_hour = b.local_hour AND e.regime_key = coalesce(b.regime_key, -99)
   LEFT JOIN {n.g("ba_error_norm")} a ON a.ba_code = b.entity AND a.month = b.month
-       AND a.local_hour = -1 AND a.regime_key = coalesce(b.regime_key, -99)
+       AND a.local_hour IS NULL AND a.regime_key = coalesce(b.regime_key, -99)
   LEFT JOIN {n.g("ba_error_norm")} z ON z.ba_code = b.entity AND z.month = b.month
        AND z.local_hour = b.local_hour AND z.regime_key = 0
 ),
