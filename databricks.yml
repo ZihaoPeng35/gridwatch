@@ -2,7 +2,7 @@
 #   databricks bundle validate -p <profile>
 #   databricks bundle deploy   -p <profile>            # live target, schedule unpaused
 #   databricks bundle run gridwatch_stream -p <profile>
-#   databricks bundle deploy -p <profile> --var stream_pause=UNPAUSED   # start the schedule
+#   databricks bundle deploy -p <profile> --var stream_pause=PAUSED     # stop the schedule
 # Free Edition: serverless only, so tasks use an `environment` instead of a cluster, and the
 # streams use trigger(availableNow=True) (the only kind serverless allows besides Once).
 bundle:
@@ -30,8 +30,8 @@ variables:
     description: Quartz cron for the live pipeline (UTC)
     default: "0 9/15 * * * ?"
   stream_pause:
-    description: UNPAUSED to run on schedule, PAUSED to stop (e.g. before teardown)
-    default: PAUSED
+    description: UNPAUSED to run on schedule; teardown deploys with PAUSED
+    default: UNPAUSED
 
 resources:
   jobs:
