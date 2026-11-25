@@ -464,6 +464,22 @@ GOLD_YEARLY = {
     "nyiso_zone_hour": gold.nyiso_zone_hour_select,
     "node_price_hour": gold.node_price_hour_select,
 }
+
+
+def gold_window_select(table: str, n: gold.Names, start: str, end: str) -> str:
+    """The shared Gold SELECT clamped to hour_start_utc in [start, end), the MERGE prune range.
+
+    Any row outside the prune is invisible to the MERGE, so it would be inserted as a duplicate
+    (or, after a dedupe, replace a full hour with a partial one). The RT filters in lake.gold
+    used to read up to end + 5 min and emitted exactly such a row for the hour starting at
+    `end`; they are fixed now, and this clamp keeps the yearly MERGE safe regardless.
+    """
+    return (
+        f"SELECT * FROM ({GOLD_YEARLY[table](n, start, end)}) "
+        f"WHERE hour_start_utc >= {start} AND hour_start_utc < {end}"
+    )
+
+
 NORM_HISTORY_END = "(current_timestamp() - INTERVAL 7 DAYS)"
 
 
@@ -761,9 +777,8 @@ class HistoryBatch:
             fqn = spec.fqn(self.catalog, self.prefix)
             if table in GOLD_YEARLY:
                 for label, start, end in gold_year_windows(first_year, last_year):
-                    spark.sql(GOLD_YEARLY[table](self.names, start, end)).createOrReplaceTempView(
-                        "gold_src"
-                    )
+                    src = gold_window_select(table, self.names, start, end)
+                    spark.sql(src).createOrReplaceTempView("gold_src")
                     prune = f"t.hour_start_utc >= {start} AND t.hour_start_utc < {end}"
                     sql = c.upsert_sql(fqn, "gold_src", spec, prune=prune)
                     _retry(lambda s=sql: spark.sql(s).collect(), f"gold {table} {label}")

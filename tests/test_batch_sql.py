@@ -196,3 +196,13 @@ def test_weather_kinds_keep_era5_apart_from_observations():
     sql = history.silver_select(history.SOURCES["weather"])
     assert "WHEN 'isd' THEN 'actual'" in sql and "ELSE 'era5' END AS kind" in sql
     assert "WHEN 'isd' THEN 'noaa_isd'" in sql
+
+
+def test_gold_window_is_clamped_to_the_merge_prune():
+    _, start, end = history.gold_year_windows(2025, 2025)[0]
+    for table in history.GOLD_YEARLY:
+        sql = history.gold_window_select(table, N, start, end)
+        assert sql.rstrip().endswith(f"hour_start_utc >= {start} AND hour_start_utc < {end}")
+        spec = c.GOLD[table]
+        cols = _output_columns(sql)
+        assert cols == ["*"] or cols == [n for n, _ in spec.keys + spec.values + spec.extra]

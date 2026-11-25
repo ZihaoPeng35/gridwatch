@@ -75,6 +75,15 @@ def test_regional_totals_never_reach_gold():
     assert "'US48'" in sql and "NOT coalesce(e.is_region, false)" in sql
 
 
+def test_rt_intervals_stay_inside_the_window():
+    # interval_end_utc in (start, end] maps to hour_start_utc in [start, end). Reading up to
+    # end + 5 min emitted a one-interval row for the hour starting at `end`, outside the MERGE
+    # prune, which then duplicated (or, after a dedupe, replaced) the full hour.
+    for select in (gold.nyiso_zone_hour_select, gold.node_price_hour_select):
+        sql = select(N, START, END)
+        assert f"interval_end_utc > {START} AND interval_end_utc <= {END}" in sql
+
+
 def test_gold_window_is_on_whole_hours():
     start, end = pipeline.gold_window(72)
     assert start.startswith("date_trunc('HOUR'") and end.startswith("date_trunc('HOUR'")

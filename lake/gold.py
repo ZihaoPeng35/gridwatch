@@ -175,7 +175,7 @@ rt AS (
          avg(lbmp_usd_mwh) AS rt_lbmp_avg
   FROM {n.s("nyiso_lbmp_5min")}
   WHERE level = 'zone' AND NOT coalesce(is_lookahead, false)
-    AND interval_end_utc > {start} AND interval_end_utc <= ({end}) + INTERVAL 5 MINUTES
+    AND interval_end_utc > {start} AND interval_end_utc <= {end}
   GROUP BY ptid, date_trunc('HOUR', interval_end_utc - INTERVAL 5 MINUTES)
 ),
 joined AS (
@@ -208,7 +208,7 @@ def node_price_hour_select(n: Names, start: str, end: str) -> str:
        current_timestamp() AS updated_utc
 FROM {n.s("nyiso_lbmp_5min")}
 WHERE level = 'gen' AND NOT coalesce(is_lookahead, false)
-  AND interval_end_utc > {start} AND interval_end_utc <= ({end}) + INTERVAL 5 MINUTES
+  AND interval_end_utc > {start} AND interval_end_utc <= {end}
 GROUP BY ptid, {hour}"""
 
 
