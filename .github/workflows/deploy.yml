@@ -45,11 +45,26 @@ jobs:
 
       - name: Build the image with Cloud Build
         id: build
+        # --async + polling: streaming build logs would need project-wide Viewer; the deployer
+        # only has builds.editor, so it asks for the build status instead.
         run: |
           TAG="$(git rev-parse --short HEAD)"
           echo "ref=${IMAGE}:${TAG}" >> "$GITHUB_OUTPUT"
-          gcloud builds submit . --tag="${IMAGE}:${TAG}" --region="$REGION" \
-            --project="${{ vars.GCP_PROJECT }}"
+          BUILD_ID="$(gcloud builds submit . --tag="${IMAGE}:${TAG}" --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT }}" --async --format='value(id)')"
+          echo "build $BUILD_ID"
+          STATUS=QUEUED
+          for _ in $(seq 1 90); do
+            STATUS="$(gcloud builds describe "$BUILD_ID" --region="$REGION" \
+              --project="${{ vars.GCP_PROJECT }}" --format='value(status)')"
+            case "$STATUS" in
+              SUCCESS) break ;;
+              FAILURE|INTERNAL_ERROR|TIMEOUT|CANCELLED|EXPIRED) echo "build $STATUS"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          [ "$STATUS" = SUCCESS ] || { echo "build still $STATUS after 15 min"; exit 1; }
+          echo "build SUCCESS: ${IMAGE}:${TAG}"
 
       - name: Point every job at the new image
         run: |
