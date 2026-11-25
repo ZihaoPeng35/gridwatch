@@ -7,7 +7,6 @@ docs/
 tests/
 app/
 batch/
-models/
 streaming/
 **/__pycache__
 .pytest_cache

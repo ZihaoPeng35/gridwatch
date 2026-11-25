@@ -1,0 +1,121 @@
+point_id,place_name,state,lat,lon,census_geoid
+al-birmingham,Birmingham,AL,33.527174,-86.797036,0107000
+al-dothan,Dothan,AL,31.233698,-85.406823,0121184
+al-enterprise,Enterprise,AL,31.325529,-85.846071,0124184
+al-huntsville,Huntsville,AL,34.69772,-86.67667,0137000
+az-bullhead-city,Bullhead City,AZ,35.127371,-114.55599,0408220
+az-chandler,Chandler,AZ,33.282765,-111.851819,0412000
+az-gilbert,Gilbert,AZ,33.310345,-111.743121,0427400
+az-glendale,Glendale,AZ,33.533111,-112.189901,0427820
+az-lake-havasu-city,Lake Havasu City,AZ,34.499809,-114.310943,0439370
+az-mesa,Mesa,AZ,33.399355,-111.715968,0446000
+az-phoenix,Phoenix,AZ,33.572154,-112.090132,0455000
+az-scottsdale,Scottsdale,AZ,33.684272,-111.861448,0465000
+az-tucson,Tucson,AZ,32.153036,-110.870773,0477000
+ca-el-centro,El Centro,CA,32.786351,-115.560206,0621782
+ca-indio,Indio,CA,33.731639,-116.235971,0636448
+ca-los-angeles,Los Angeles,CA,34.019394,-118.410825,0644000
+ca-modesto,Modesto,CA,37.637533,-121.003049,0648354
+ca-roseville,Roseville,CA,38.770296,-121.319634,0662938
+ca-sacramento,Sacramento,CA,38.567694,-121.468161,0664000
+ca-san-diego,San Diego,CA,32.830391,-117.120923,0666000
+ca-san-francisco,San Francisco,CA,37.727239,-123.032229,0667000
+ca-san-jose,San Jose,CA,37.296011,-121.814552,0668000
+ca-turlock,Turlock,CA,37.505524,-120.859269,0680812
+co-aurora,Aurora,CO,39.709537,-104.720509,0804000
+co-colorado-springs,Colorado Springs,CO,38.867255,-104.760749,0816000
+co-denver,Denver,CO,39.76185,-104.881105,0820000
+co-fort-collins,Fort Collins,CO,40.548216,-105.064833,0827425
+co-pueblo,Pueblo,CO,38.269228,-104.610816,0862000
+fl-clearwater,Clearwater,FL,27.979419,-82.771256,1212875
+fl-gainesville,Gainesville,FL,29.679537,-82.346793,1225175
+fl-homestead,Homestead,FL,25.465912,-80.445993,1232275
+fl-jacksonville,Jacksonville,FL,30.336864,-81.661603,1235000
+fl-kissimmee,Kissimmee,FL,28.30278,-81.417831,1236950
+fl-lakeland,Lakeland,FL,28.055496,-81.954772,1238250
+fl-miami,Miami,FL,25.775163,-80.208615,1245000
+fl-new-smyrna-beach,New Smyrna Beach,FL,29.02936,-80.95486,1248625
+fl-ocala,Ocala,FL,29.17751,-82.151025,1250750
+fl-orlando,Orlando,FL,28.472818,-81.320242,1253000
+fl-port-st-lucie,Port St. Lucie,FL,27.280554,-80.388261,1258715
+fl-st-petersburg,St. Petersburg,FL,27.762727,-82.644131,1263000
+fl-tallahassee,Tallahassee,FL,30.453529,-84.252272,1270600
+fl-tampa,Tampa,FL,27.970086,-82.479673,1271000
+fl-winter-haven,Winter Haven,FL,28.045836,-81.732743,1278275
+ga-atlanta,Atlanta,GA,33.762909,-84.422675,1304000
+ga-columbus,Columbus,GA,32.510191,-84.874946,1319000
+id-boise-city,Boise City,ID,43.59805,-116.231596,1608830
+id-coeur-d-alene,Coeur d'Alene,ID,47.702887,-116.795799,1616750
+id-meridian,Meridian,ID,43.61149,-116.400662,1652120
+id-nampa,Nampa,ID,43.586441,-116.56389,1656260
+il-chicago,Chicago,IL,41.837045,-87.684939,1714000
+in-indianapolis,Indianapolis,IN,39.776664,-86.145935,1836003
+ky-lexington-fayette,Lexington-Fayette,KY,38.040678,-84.458272,2146027
+ky-louisville-jefferson-county,Louisville/Jefferson County,KY,38.165376,-85.647377,2148006
+ma-boston,Boston,MA,42.338551,-71.018253,2507000
+ma-worcester,Worcester,MA,42.269478,-71.807783,2582000
+mi-detroit,Detroit,MI,42.383037,-83.102237,2622000
+mo-columbia,Columbia,MO,38.94729,-92.326387,2915670
+mo-kansas-city,Kansas City,MO,39.125155,-94.550313,2938000
+mo-springfield,Springfield,MO,37.194157,-93.292642,2970000
+mt-billings,Billings,MT,45.788538,-108.552475,3006550
+mt-bozeman,Bozeman,MT,45.683155,-111.053782,3008950
+mt-missoula,Missoula,MT,46.874359,-114.026136,3050200
+nc-asheville,Asheville,NC,35.570972,-82.552725,3702140
+nc-charlotte,Charlotte,NC,35.209045,-80.83099,3712000
+nc-durham,Durham,NC,35.977928,-78.898109,3719000
+nc-fayetteville,Fayetteville,NC,35.082766,-78.973515,3722920
+nc-greensboro,Greensboro,NC,36.09485,-79.823624,3728000
+nc-raleigh,Raleigh,NC,35.831868,-78.641042,3755000
+nd-bismarck,Bismarck,ND,46.814572,-100.768568,3807200
+nd-dickinson,Dickinson,ND,46.89278,-102.79596,3819620
+nd-fargo,Fargo,ND,46.8647,-96.82908,3825700
+nd-williston,Williston,ND,48.189496,-103.649117,3886220
+ne-omaha,Omaha,NE,41.262705,-96.053475,3137000
+nm-albuquerque,Albuquerque,NM,35.10478,-106.646809,3502000
+nm-las-cruces,Las Cruces,NM,32.326444,-106.789695,3539380
+nm-rio-rancho,Rio Rancho,NM,35.28507,-106.698867,3563460
+nm-santa-fe,Santa Fe,NM,35.661981,-105.981815,3570500
+nv-henderson,Henderson,NV,36.008958,-115.0268,3231900
+nv-las-vegas,Las Vegas,NV,36.233499,-115.264037,3240000
+nv-reno,Reno,NV,39.549097,-119.849907,3260600
+ny-buffalo,Buffalo,NY,42.892492,-78.859686,3611000
+ny-new-york,New York,NY,40.662712,-73.938677,3651000
+ny-rochester,Rochester,NY,43.169927,-77.616891,3663000
+oh-columbus,Columbus,OH,39.985531,-82.985594,3918000
+oh-portsmouth,Portsmouth,OH,38.753376,-82.949466,3964304
+ok-oklahoma-city,Oklahoma City,OK,35.467079,-97.513657,4055000
+or-bend,Bend,OR,44.056683,-121.307991,4105800
+or-eugene,Eugene,OR,44.056848,-123.119019,4123850
+or-medford,Medford,OR,42.336006,-122.851762,4147000
+or-portland,Portland,OR,45.536951,-122.649971,4159000
+or-salem,Salem,OR,44.9239,-123.023007,4164900
+pa-philadelphia,Philadelphia,PA,40.009376,-75.133346,4260000
+ri-providence,Providence,RI,41.823056,-71.418784,4459000
+sc-charleston,Charleston,SC,32.828017,-79.972896,4513330
+sc-columbia,Columbia,SC,34.040519,-80.906099,4516000
+sc-conway,Conway,SC,33.834533,-79.049173,4516405
+sc-myrtle-beach,Myrtle Beach,SC,33.71039,-78.886024,4549075
+sd-rapid-city,Rapid City,SD,44.071071,-103.217924,4652980
+sd-sioux-falls,Sioux Falls,SD,43.540696,-96.731962,4659020
+tn-memphis,Memphis,TN,35.109164,-89.968511,4748000
+tn-nashville-davidson,Nashville-Davidson,TN,36.1718,-86.785002,4752006
+tx-dallas,Dallas,TX,32.793333,-96.766513,4819000
+tx-el-paso,El Paso,TX,31.84778,-106.431106,4824000
+tx-houston,Houston,TX,29.785743,-95.388806,4835000
+tx-san-antonio,San Antonio,TX,29.462809,-98.524635,4865000
+ut-salt-lake-city,Salt Lake City,UT,40.776928,-111.930991,4967000
+ut-west-valley-city,West Valley City,UT,40.688493,-112.011759,4983470
+wa-bellevue,Bellevue,WA,47.597837,-122.15648,5305210
+wa-east-wenatchee,East Wenatchee,WA,47.41745,-120.283798,5320155
+wa-everett,Everett,WA,47.965413,-122.189895,5322640
+wa-kent,Kent,WA,47.390008,-122.213528,5335415
+wa-moses-lake,Moses Lake,WA,47.12785,-119.276384,5347245
+wa-seattle,Seattle,WA,47.619335,-122.351538,5363000
+wa-spokane,Spokane,WA,47.666935,-117.433322,5367000
+wa-tacoma,Tacoma,WA,47.252199,-122.459832,5370000
+wa-vancouver,Vancouver,WA,45.637156,-122.596567,5374060
+wa-wenatchee,Wenatchee,WA,47.435985,-120.329266,5377105
+wa-yakima,Yakima,WA,46.590938,-120.5494,5380010
+wi-milwaukee,Milwaukee,WI,43.063348,-87.966695,5553000
+wy-cheyenne,Cheyenne,WY,41.128275,-104.799155,5613900

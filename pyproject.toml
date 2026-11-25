@@ -31,7 +31,7 @@ snowflake = ["snowflake-connector-python>=3.12", "cryptography>=43", "sqlglot>=2
 app = ["streamlit>=1.40", "mcp>=1.2", "pandas>=2.2", "altair>=5"]
 
 [tool.setuptools.packages.find]
-include = ["ingest*", "lake*"]
+include = ["ingest*", "lake*", "streaming*", "batch*", "models*"]
 
 [tool.ruff]
 line-length = 100

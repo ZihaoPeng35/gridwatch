@@ -1,0 +1,126 @@
+ba_code,place_name,state,note
+AEC,Dothan,AL,PowerSouth member co-op territory in SE Alabama (retired 2021-09-01)
+AEC,Enterprise,AL,PowerSouth member co-op territory in SE Alabama
+AECI,Springfield,MO,weather proxy: AECI co-op territory surrounds the city (city utility is in SWPP)
+AECI,Columbia,MO,weather proxy: AECI co-op territory in central Missouri
+AVA,Spokane,WA,
+AVA,Coeur d'Alene,ID,
+AZPS,Phoenix,AZ,APS serves the west and north of the metro (shared with SRP)
+AZPS,Glendale,AZ,
+AZPS,Scottsdale,AZ,
+BANC,Sacramento,CA,SMUD
+BANC,Modesto,CA,Modesto Irrigation District
+BANC,Roseville,CA,Roseville Electric
+BHBA,Pueblo,CO,Black Hills Colorado Electric (BA active 2026-04-01)
+BHBA,Rapid City,SD,Black Hills Power
+BHBA,Cheyenne,WY,Cheyenne Light Fuel and Power
+BPAT,Vancouver,WA,Clark PUD
+BPAT,Eugene,OR,EWEB
+BPAT,Everett,WA,Snohomish PUD
+CHPD,Wenatchee,WA,
+CISO,San Diego,CA,Los Angeles is LDWP and excluded here
+CISO,San Jose,CA,
+CISO,San Francisco,CA,
+CPLE,Raleigh,NC,
+CPLE,Fayetteville,NC,
+CPLW,Asheville,NC,
+DOPD,East Wenatchee,WA,
+DUK,Charlotte,NC,
+DUK,Greensboro,NC,
+DUK,Durham,NC,
+EPE,El Paso,TX,
+EPE,Las Cruces,NM,
+ERCO,Houston,TX,
+ERCO,San Antonio,TX,
+ERCO,Dallas,TX,
+FMPP,Orlando,FL,OUC
+FMPP,Lakeland,FL,Lakeland Electric
+FMPP,Kissimmee,FL,KUA
+FPC,St. Petersburg,FL,Duke Energy Florida
+FPC,Clearwater,FL,
+FPL,Miami,FL,
+FPL,Port St. Lucie,FL,
+GCPD,Moses Lake,WA,
+GVL,Gainesville,FL,
+HST,Homestead,FL,
+IID,Indio,CA,
+IID,El Centro,CA,
+IPCO,Boise City,ID,
+IPCO,Meridian,ID,
+IPCO,Nampa,ID,
+ISNE,Boston,MA,
+ISNE,Worcester,MA,
+ISNE,Providence,RI,
+JEA,Jacksonville,FL,
+LDWP,Los Angeles,CA,
+LGEE,Louisville/Jefferson County,KY,consolidated city (metro government balance)
+LGEE,Lexington-Fayette,KY,urban county government
+MISO,Indianapolis,IN,consolidated city (balance)
+MISO,Detroit,MI,
+MISO,Milwaukee,WI,
+NEVP,Las Vegas,NV,NV Energy (Nevada Power + Sierra Pacific)
+NEVP,Henderson,NV,
+NEVP,Reno,NV,chosen over North Las Vegas (near tie) to cover northern Nevada
+NSB,New Smyrna Beach,FL,retired 2020-01-08
+NWMT,Billings,MT,
+NWMT,Missoula,MT,
+NWMT,Bozeman,MT,
+NYIS,New York,NY,
+NYIS,Buffalo,NY,
+NYIS,Rochester,NY,chosen over Yonkers (near tie) to cover upstate
+OVEC,Portsmouth,OH,load is the DOE Portsmouth site near Piketon (retired 2018-12-01)
+PACE,Salt Lake City,UT,
+PACE,West Valley City,UT,
+PACW,Bend,OR,Portland is PGE and excluded here
+PACW,Yakima,WA,
+PACW,Medford,OR,
+PGE,Portland,OR,
+PGE,Salem,OR,
+PJM,Chicago,IL,ComEd zone
+PJM,Philadelphia,PA,
+PJM,Columbus,OH,
+PNM,Albuquerque,NM,
+PNM,Rio Rancho,NM,
+PNM,Santa Fe,NM,
+PSCO,Denver,CO,
+PSCO,Aurora,CO,
+PSEI,Bellevue,WA,Seattle is SCL and Tacoma is TPWR
+PSEI,Kent,WA,
+SC,Myrtle Beach,SC,Santee Cooper retail area
+SC,Conway,SC,
+SCEG,Columbia,SC,
+SCEG,Charleston,SC,
+SCL,Seattle,WA,
+SEC,Ocala,FL,weather proxy: Seminole member co-ops (SECO and Clay Electric) surround the city
+SOCO,Atlanta,GA,
+SOCO,Columbus,GA,
+SOCO,Birmingham,AL,
+SPA,Springfield,MO,weather proxy: SPA preference customers in southwest Missouri
+SRP,Mesa,AZ,
+SRP,Chandler,AZ,
+SRP,Gilbert,AZ,
+SWPP,Oklahoma City,OK,
+SWPP,Kansas City,MO,
+SWPP,Omaha,NE,
+SWPW,Colorado Springs,CO,former WACM members (BA active 2026-04-01)
+SWPW,Fort Collins,CO,former WACM members
+SWPW,Bismarck,ND,former WAUW area
+TAL,Tallahassee,FL,
+TEC,Tampa,FL,
+TEC,Winter Haven,FL,
+TEPC,Tucson,AZ,
+TIDC,Turlock,CA,
+TPWR,Tacoma,WA,
+TVA,Nashville-Davidson,TN,consolidated city (metropolitan government balance)
+TVA,Memphis,TN,
+TVA,Huntsville,AL,
+WACM,Colorado Springs,CO,retired 2026-04-01 (footprint moved to SWPW and BHBA)
+WACM,Fort Collins,CO,
+WACM,Cheyenne,WY,
+WALC,Lake Havasu City,AZ,weather proxy: WAPA Desert Southwest customers along the Colorado River
+WALC,Bullhead City,AZ,
+WAUE,Sioux Falls,SD,retired 2015-10-01 (into SWPP)
+WAUE,Fargo,ND,
+WAUW,Bismarck,ND,retired 2026-04-01 (into SWPW)
+WAUW,Dickinson,ND,
+WAUW,Williston,ND,

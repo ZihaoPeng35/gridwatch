@@ -39,7 +39,7 @@ Invoke-Gcloud run jobs deploy $SyncJob --image=$ref --region=$Region `
     --service-account=$pollerEmail --set-env-vars=$envVars `
     --set-secrets="DATABRICKS_TOKEN=databricks-token:latest" `
     --command=python --args="-m,ingest.volume_sync" `
-    --tasks=1 --max-retries=1 --task-timeout=900s --cpu=1 --memory=512Mi
+    --tasks=1 --max-retries=1 --task-timeout=3600s --cpu=1 --memory=1Gi
 
 if ($Backfill) {
     Write-Output "One-off: copy everything under bronze/normalized/ into the Volume"

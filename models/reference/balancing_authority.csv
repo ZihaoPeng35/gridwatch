@@ -1,0 +1,87 @@
+ba_code,ba_name,region_code,time_zone,publishes_forecast,is_region,active_from,retired_on,valid_from,valid_to,source
+AEC,PowerSouth Energy Cooperative,SE,America/Chicago,true,false,,2021-09-01,2000-01-01T00:00:00Z,2021-09-01T05:00:00Z,EIA-930 Reference Tables
+AECI,"Associated Electric Cooperative, Inc.",MIDW,America/Chicago,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+AVA,Avista Corporation,NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+AVRN,"Avangrid Renewables, LLC",NW,America/Los_Angeles,false,false,2018-07-31,,2018-07-31T07:00:00Z,,EIA-930 Reference Tables
+AZPS,Arizona Public Service Company,SW,America/Phoenix,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+BANC,Balancing Authority of Northern California,CAL,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+BHBA,Black Hills Energy,NW,America/Denver,true,false,2026-04-01,,2026-04-01T06:00:00Z,,EIA-930 Reference Tables
+BPAT,Bonneville Power Administration,NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+CHPD,Public Utility District No. 1 of Chelan County,NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+CISO,California Independent System Operator,CAL,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+CPLE,Duke Energy Progress East,CAR,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+CPLW,Duke Energy Progress West,CAR,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+DEAA,"Arlington Valley, LLC",SW,America/Phoenix,false,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+DOPD,PUD No. 1 of Douglas County,NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+DUK,Duke Energy Carolinas,CAR,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+EEI,"Electric Energy, Inc.",MIDW,America/Chicago,false,false,,2020-02-29,2000-01-01T00:00:00Z,2020-02-29T06:00:00Z,EIA-930 Reference Tables
+EPE,El Paso Electric Company,SW,America/Phoenix,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+ERCO,"Electric Reliability Council of Texas, Inc.",TEX,America/Chicago,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+FMPP,Florida Municipal Power Pool,FLA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+FPC,"Duke Energy Florida, Inc.",FLA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+FPL,Florida Power & Light Co.,FLA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+GCPD,"Public Utility District No. 2 of Grant County, Washington",NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+GLHB,GridLiance,MIDW,America/Chicago,false,false,2020-02-29,2022-09-01,2020-02-29T06:00:00Z,2022-09-01T05:00:00Z,EIA-930 Reference Tables
+GRID,"Gridforce Energy Management, LLC",NW,America/Los_Angeles,false,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+GRIF,"Griffith Energy, LLC",SW,America/Phoenix,false,false,,2023-11-01,2000-01-01T00:00:00Z,2023-11-01T07:00:00Z,EIA-930 Reference Tables
+GRMA,"Gila River Power, LLC",SW,America/Phoenix,false,false,,2018-05-03,2000-01-01T00:00:00Z,2018-05-03T07:00:00Z,EIA-930 Reference Tables
+GVL,Gainesville Regional Utilities,FLA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+GWA,"NaturEner Power Watch, LLC",NW,America/Denver,false,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+HGMA,"New Harquahala Generating Company, LLC",SW,America/Phoenix,false,false,,2025-06-01,2000-01-01T00:00:00Z,2025-06-01T07:00:00Z,EIA-930 Reference Tables
+HST,City of Homestead,FLA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+IID,Imperial Irrigation District,CAL,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+IPCO,Idaho Power Company,NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+ISNE,ISO New England,NE,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+JEA,JEA,FLA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+LDWP,Los Angeles Department of Water and Power,CAL,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+LGEE,Louisville Gas and Electric Company and Kentucky Utilities Company,MIDW,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+MISO,"Midcontinent Independent System Operator, Inc.",MIDW,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+NEVP,Nevada Power Company,NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+NSB,Utilities Commission of New Smyrna Beach,FLA,America/New_York,true,false,,2020-01-08,2000-01-01T00:00:00Z,2020-01-08T05:00:00Z,EIA-930 Reference Tables
+NWMT,NorthWestern Corporation,NW,America/Denver,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+NYIS,New York Independent System Operator,NY,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+OVEC,Ohio Valley Electric Corporation,MIDA,America/New_York,true,false,,2018-12-01,2000-01-01T00:00:00Z,2018-12-01T05:00:00Z,EIA-930 Reference Tables
+PACE,PacifiCorp East,NW,America/Denver,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+PACW,PacifiCorp West,NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+PGE,Portland General Electric Company,NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+PJM,"PJM Interconnection, LLC",MIDA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+PNM,Public Service Company of New Mexico,SW,America/Phoenix,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+PSCO,Public Service Company of Colorado,NW,America/Denver,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+PSEI,"Puget Sound Energy, Inc.",NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SC,South Carolina Public Service Authority,CAR,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SCEG,"Dominion Energy South Carolina, Inc.",CAR,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SCL,Seattle City Light,NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SEC,Seminole Electric Cooperative,FLA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SEPA,Southeastern Power Administration,SE,America/Chicago,false,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SIKE,Sikeston Board Of Municipal Utilities,MIDW,America/Chicago,false,false,2025-06-01,,2025-06-01T05:00:00Z,,EIA-930 Reference Tables
+SOCO,"Southern Company Services, Inc. - Trans",SE,America/Chicago,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SPA,Southwestern Power Administration,CENT,America/Chicago,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SRP,Salt River Project Agricultural Improvement and Power District,SW,America/Phoenix,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SWPP,Southwest Power Pool,CENT,America/Chicago,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+SWPW,Southwest Power Pool West Balancing Authority Area,NW,America/Chicago,true,false,2026-04-01,,2026-04-01T05:00:00Z,,EIA-930 Reference Tables
+TAL,City of Tallahassee,FLA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+TEC,Tampa Electric Company,FLA,America/New_York,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+TEPC,Tucson Electric Power,SW,America/Phoenix,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+TIDC,Turlock Irrigation District,CAL,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+TPWR,"City of Tacoma, Department of Public Utilities, Light Division",NW,America/Los_Angeles,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+TVA,Tennessee Valley Authority,TEN,America/Chicago,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+WACM,Western Area Power Administration - Rocky Mountain Region,NW,America/Phoenix,true,false,,2026-04-01,2000-01-01T00:00:00Z,2026-04-01T07:00:00Z,EIA-930 Reference Tables
+WALC,Western Area Power Administration - Desert Southwest Region,SW,America/Phoenix,true,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+WAUE,Western Area Power Administration - Upper Great Plains East,NW,America/Denver,true,false,,2015-10-01,2000-01-01T00:00:00Z,2015-10-01T06:00:00Z,EIA-930 Reference Tables
+WAUW,Western Area Power Administration - Upper Great Plains West,NW,America/Denver,true,false,,2026-04-01,2000-01-01T00:00:00Z,2026-04-01T06:00:00Z,EIA-930 Reference Tables
+WWA,"NaturEner Wind Watch, LLC",NW,America/Denver,false,false,,2025-10-01,2000-01-01T00:00:00Z,2025-10-01T06:00:00Z,EIA-930 Reference Tables
+YAD,"Alcoa Power Generating, Inc. - Yadkin Division",CAR,America/New_York,false,false,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables
+CAL,California,CAL,America/Los_Angeles,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+CAR,Carolinas,CAR,America/New_York,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+CENT,Central,CENT,America/Chicago,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+FLA,Florida,FLA,America/New_York,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+MIDA,Mid-Atlantic,MIDA,America/New_York,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+MIDW,Midwest,MIDW,America/New_York,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+NE,New England,NE,America/New_York,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+NW,Northwest,NW,America/Denver,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+NY,New York,NY,America/New_York,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+SE,Southeast,SE,America/Chicago,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+SW,Southwest,SW,America/Phoenix,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+TEN,Tennessee,TEN,America/Chicago,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+TEX,Texas,TEX,America/Chicago,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)
+US48,United States Lower 48,US48,America/New_York,true,true,,,2000-01-01T00:00:00Z,,EIA-930 Reference Tables (Regions sheet)

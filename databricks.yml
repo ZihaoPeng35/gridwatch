@@ -1,0 +1,66 @@
+# Databricks Asset Bundle: the GridWatch jobs as code (re-deployable from the repo).
+#   databricks bundle validate -p <profile>
+#   databricks bundle deploy   -p <profile>            # live target, schedule unpaused
+#   databricks bundle run gridwatch_stream -p <profile>
+#   databricks bundle deploy -p <profile> --var stream_pause=UNPAUSED   # start the schedule
+# Free Edition: serverless only, so tasks use an `environment` instead of a cluster, and the
+# streams use trigger(availableNow=True) (the only kind serverless allows besides Once).
+bundle:
+  name: gridwatch
+
+include:
+  - resources/*.yml
+
+sync:
+  exclude:
+    - "data/**"
+    - "docs/**"
+    - "tests/**"
+    - "app/**"
+    - "models/snowflake/**"
+    - "tools/**"
+    - "*.pptx"
+    - "*.pdf"
+
+variables:
+  catalog:
+    description: Unity Catalog catalog (Free Edition default)
+    default: workspace
+  stream_cron:
+    description: Quartz cron for the live pipeline (UTC)
+    default: "0 9/15 * * * ?"
+  stream_pause:
+    description: UNPAUSED to run on schedule, PAUSED to stop (e.g. before teardown)
+    default: PAUSED
+
+resources:
+  jobs:
+    gridwatch_stream:
+      name: gridwatch-stream
+      description: >-
+        Live path: Auto Loader (availableNow) over the landing Volume -> Bronze -> Silver MERGE
+        -> Gold window + Q4 alerts -> Parquet exports for Snowflake.
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+      schedule:
+        quartz_cron_expression: ${var.stream_cron}
+        timezone_id: UTC
+        pause_status: ${var.stream_pause}
+      tasks:
+        - task_key: stream
+          environment_key: default
+          spark_python_task:
+            python_file: ./streaming/stream_job.py
+            parameters: ["--root", "${workspace.file_path}", "--catalog", "${var.catalog}"]
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+
+targets:
+  # No `mode: development`: that would force-pause the schedule. One shared target is enough
+  # for a short-lived course deployment.
+  live:
+    default: true
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

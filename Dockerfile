@@ -11,6 +11,9 @@ WORKDIR /app
 # Dependencies first so code edits don't invalidate the pip layer.
 COPY pyproject.toml README.md ./
 COPY ingest ./ingest
+# Reference CSVs (weather points for the backfill) and the Cloud SQL export/load code.
+COPY models ./models
+COPY lake ./lake
 RUN pip install ".[gcp]"
 
 RUN useradd --uid 10001 --no-create-home app
