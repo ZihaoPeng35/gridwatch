@@ -73,3 +73,9 @@ def test_merge_and_ddl_statements_parse():
 def test_regional_totals_never_reach_gold():
     sql = gold.ba_hour_select(N, START, END)
     assert "'US48'" in sql and "NOT coalesce(e.is_region, false)" in sql
+
+
+def test_gold_window_is_on_whole_hours():
+    start, end = pipeline.gold_window(72)
+    assert start.startswith("date_trunc('HOUR'") and end.startswith("date_trunc('HOUR'")
+    _parse(f"SELECT {start}, {end}")

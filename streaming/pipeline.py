@@ -334,14 +334,24 @@ def run_streams(spark, volume: str, checkpoints: str, catalog: str, prefix: str,
         q.awaitTermination()
 
 
+def gold_window(hours_back: int, hours_ahead: int = 36) -> tuple[str, str]:
+    """[start, end) of the live Gold refresh, on whole hours.
+
+    Both bugs reconciliation caught came from a mid-hour start: the first hour was rebuilt
+    from a few 5-minute intervals (wrong value), and the upsert's prune `t.hour_start_utc >=
+    start` hid the existing row of that hour from the MERGE, so it was inserted again
+    (duplicate keys). The source's first hour must equal the prune bound.
+    """
+    start = f"date_trunc('HOUR', current_timestamp() - INTERVAL {hours_back} HOURS)"
+    end = f"date_trunc('HOUR', current_timestamp() + INTERVAL {hours_ahead} HOURS)"
+    return start, end
+
+
 def refresh_gold(spark, catalog: str, prefix: str, hours_back: int = 72) -> datetime:
     """Recompute the live window of Gold with the shared SQL; returns the refresh start time."""
     started = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
     n = gold.Names(catalog, prefix)
-    # Whole hours only: a window starting mid-hour would rebuild its first hour from a few
-    # 5-minute intervals and overwrite the complete value (caught by reconciliation).
-    start = f"date_trunc('HOUR', current_timestamp() - INTERVAL {hours_back} HOURS)"
-    end = "date_trunc('HOUR', current_timestamp() + INTERVAL 36 HOURS)"
+    start, end = gold_window(hours_back)
     for table, select in (
         ("ba_hour", gold.ba_hour_select(n, start, end)),
         ("nyiso_zone_hour", gold.nyiso_zone_hour_select(n, start, end)),
