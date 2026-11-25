@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
 import statistics
 from collections import Counter, defaultdict
@@ -17,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "evidence_raw"
-OUT = ROOT / "docs" / "evidence" / "week8"
+OUT = ROOT / "docs" / "evidence" / os.environ.get("GRIDWATCH_EVIDENCE_DIR", "week8")
 
 
 def load_json(name: str):
@@ -45,6 +46,23 @@ def summarize_eia() -> dict:
         "eia_lag_seconds_median": round(statistics.median(lags), 1) if lags else None,
         "eia_events_published": sum(1 for p in logs if p.get("published")),
     }
+
+
+def summarize_sync_and_backfill() -> dict:
+    out: dict = {}
+    if (RAW / "sync_logs.json").exists():
+        runs = [e.get("jsonPayload", {}) for e in load_json("sync_logs.json")]
+        keys = ("events_pulled", "events_acked", "copied_to_volume", "copied_to_gcs",
+                "bytes_copied")  # fmt: skip
+        out["volume_sync_runs"] = len(runs)
+        out["volume_sync_runs_with_errors"] = sum(1 for r in runs if r.get("errors"))
+        out.update({f"volume_sync_{k}": sum(r.get(k) or 0 for r in runs) for k in keys})
+    if (RAW / "backfill_logs.json").exists():
+        summaries = [e.get("jsonPayload", {}) for e in load_json("backfill_logs.json")]
+        out["backfill_task_summaries"] = len(summaries)
+        out["backfill_by_kind"] = dict(Counter(s.get("kind") for s in summaries))
+        out["backfill_summaries"] = summaries[:50]
+    return out
 
 
 def main() -> None:
@@ -122,6 +140,7 @@ def main() -> None:
         "gcs_bytes_total": sum(o[0] for o in objects),
     }
     summary.update(summarize_eia())
+    summary.update(summarize_sync_and_backfill())
     summary["events_published_total"] = summary["events_published"] + summary.get(
         "eia_events_published", 0
     )

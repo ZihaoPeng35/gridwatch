@@ -18,6 +18,12 @@ $eiaFilter = "resource.type=`"cloud_run_job`" AND resource.labels.job_name=`"$Ei
     Out-File -Encoding utf8 (Join-Path $out "eia_logs.json")
 & gcloud run jobs executions list --job=$EiaJob --region=$Region --project=$Project --limit=500 --format=json |
     Out-File -Encoding utf8 (Join-Path $out "eia_executions.json")
+$syncFilter = "resource.type=`"cloud_run_job`" AND resource.labels.job_name=`"volume-sync`" AND jsonPayload.event=`"volume_sync`""
+& gcloud logging read $syncFilter --project=$Project --freshness=$Freshness --limit=5000 --format=json |
+    Out-File -Encoding utf8 (Join-Path $out "sync_logs.json")
+$bfFilter = "resource.type=`"cloud_run_job`" AND resource.labels.job_name=`"backfill`" AND jsonPayload.event=`"backfill_summary`""
+& gcloud logging read $bfFilter --project=$Project --freshness=30d --limit=500 --format=json |
+    Out-File -Encoding utf8 (Join-Path $out "backfill_logs.json")
 & gcloud storage ls --long --recursive "gs://$Bucket/bronze/**" |
     Out-File -Encoding utf8 (Join-Path $out "objects.txt")
 & gcloud pubsub subscriptions pull $Subscription --project=$Project --limit=10 --format=json |
