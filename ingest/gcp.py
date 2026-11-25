@@ -52,6 +52,13 @@ class GcsSink:
         except NotFound:
             return None
 
+    def list_paths(self, prefix: str):
+        """Sink-relative object names under `prefix`."""
+        cut = len(self.prefix) + 1 if self.prefix else 0
+        for blob in self.bucket.list_blobs(prefix=self._name(prefix)):
+            if not blob.name.endswith("/"):
+                yield blob.name[cut:]
+
     def put(self, path: str, data: bytes) -> None:
         self.bucket.blob(self._name(path)).upload_from_string(
             data, content_type=_content_type(path)

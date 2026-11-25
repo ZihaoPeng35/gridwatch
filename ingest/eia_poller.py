@@ -131,6 +131,9 @@ def run_once(
                         "source": SOURCE,
                         "dataset": DATASET,
                         "digest": run.digest,
+                        "normalized_uri": getattr(sink, "uri", lambda path: path)(
+                            landing.normalized_path(SOURCE, DATASET, file_date, run.digest)
+                        ),
                         "window_start": start,
                         "window_end": end,
                         "records": run.records,

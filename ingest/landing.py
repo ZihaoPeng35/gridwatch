@@ -36,6 +36,8 @@ class Sink(Protocol):
         """Overwrite. Only for small mutable state (e.g. last Last-Modified seen)."""
         ...
 
+    # Optional (used by ingest.volume_sync): def list_paths(self, prefix: str) -> Iterable[str]
+
 
 class LocalSink:
     def __init__(self, root: str | os.PathLike) -> None:
@@ -60,6 +62,15 @@ class LocalSink:
     def read(self, path: str) -> bytes | None:
         full = self._full(path)
         return full.read_bytes() if full.exists() else None
+
+    def list_paths(self, prefix: str):
+        """Sink-relative file paths under `prefix` (a directory-style prefix), sorted."""
+        base = self._full(prefix.rstrip("/") or ".")
+        if not base.exists():
+            return
+        for f in sorted(base.rglob("*")):
+            if f.is_file() and not f.name.endswith(".tmp"):
+                yield f.relative_to(self.root.resolve()).as_posix()
 
     def put(self, path: str, data: bytes) -> None:
         full = self._full(path)

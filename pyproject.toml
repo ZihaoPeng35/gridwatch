@@ -22,9 +22,16 @@ gcp = [
     "google-cloud-pubsub>=2.23",
     "google-cloud-secret-manager>=2.20",
 ]
+# Local Spark tests for lake/, streaming/ and batch/ (Databricks provides Spark in the cloud)
+lake = ["pyspark>=3.5,<4", "delta-spark>=3.2,<4"]
+# Stage 3: reference data build + Cloud SQL (PostgreSQL) loads
+ref = ["pg8000>=1.31", "cloud-sql-python-connector[pg8000]>=1.12", "openpyxl>=3.1", "pandas>=2.2"]
+# Stage 3/4: Snowflake loads, reconciliation, Streamlit, MCP server
+snowflake = ["snowflake-connector-python>=3.12", "cryptography>=43", "sqlglot>=25"]
+app = ["streamlit>=1.40", "mcp>=1.2", "pandas>=2.2", "altair>=5"]
 
 [tool.setuptools.packages.find]
-include = ["ingest*"]
+include = ["ingest*", "lake*"]
 
 [tool.ruff]
 line-length = 100
