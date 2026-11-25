@@ -4,22 +4,24 @@
 --        :ba_code                 NULL = all ranked BAs pooled, else one BA
 --        :season                  NULL = all, else winter | spring | summer | fall
 -- Why it is correct:
--- * The temperature error is recomputed here as TEMP_FORECAST_F - TEMP_ACTUAL_F (day-1 forecast
---   minus ERA5 actual, same sign convention as error_mw), so the bins do not depend on how Gold
---   signed TEMP_ERROR_F. Hours missing either temperature are excluded, not binned as zero.
+-- * The temperature error is recomputed here as TEMP_FORECAST_F - TEMP_ERA5_F (GFS day-1 forecast
+--   minus ERA5 reanalysis, same sign convention as error_mw), so the bins do not depend on how
+--   Gold signed TEMP_ERROR_F. Both are gridded, so the error is grid vs grid; TEMP_ACTUAL_F (NOAA
+--   ISD stations) would mix a station-vs-grid offset into every hour. Hours missing either
+--   temperature are excluded, not binned as zero.
 -- * Bins are half-open [low, high) on the ABSOLUTE error, so every hour lands in exactly one bin.
 -- * Mean and median APE per bin plus N_HOURS: a rising staircase with large N is the evidence;
 --   LIFT_VS_FIRST_BIN divides by the 0-1 F bin through a window over the result.
 WITH base AS (
     SELECT
-        ABS(f.TEMP_FORECAST_F - f.TEMP_ACTUAL_F) AS ABS_TEMP_ERR_F,
+        ABS(f.TEMP_FORECAST_F - f.TEMP_ERA5_F) AS ABS_TEMP_ERR_F,
         f.ABS_PCT_ERROR
     FROM GRIDWATCH.DW.FACT_BA_HOUR f
     JOIN GRIDWATCH.DW.DIM_DATE d ON d.DATE_KEY = f.DATE_KEY
     WHERE d.DATE BETWEEN TO_DATE(:start_date) AND TO_DATE(:end_date)
       AND f.ABS_PCT_ERROR IS NOT NULL
       AND f.TEMP_FORECAST_F IS NOT NULL
-      AND f.TEMP_ACTUAL_F IS NOT NULL
+      AND f.TEMP_ERA5_F IS NOT NULL
       AND NOT COALESCE(f.IS_OUTLIER, FALSE)
       AND NOT COALESCE(f.DQ_SUSPECT, FALSE)
       AND (:ba_code IS NULL OR f.BA_CODE = :ba_code)

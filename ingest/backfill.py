@@ -4,6 +4,12 @@ weather history into the landing area, under the paths in docs/interfaces.md "Fi
     python -m ingest.backfill nyiso   --start 2005-01 --end 2026-11 --sink gcs:<bucket>
     python -m ingest.backfill eia     --sink local:data/landing
     python -m ingest.backfill weather --points models/reference/weather_point.csv --dry-run
+    python -m ingest.backfill isd     --stations models/reference/weather_station.csv \
+        --start 2015 --end 2026 --sink gcs:<bucket>
+
+`isd` = NOAA hourly actual temperatures (ISD-Lite, then GHCNh from 2025; see the NOAA
+section). One unit = one (station, year); points sharing a station reuse one download.
+Closed years with state are skipped; the current year is re-fetched on every run.
 
 Production patterns, and why:
 - Content-hash names + create-only writes: a re-run never overwrites. A file that changed
@@ -15,8 +21,8 @@ Production patterns, and why:
 - Failure isolation: one unit failing does not stop the others; the exit code is non-zero
   at the end so the Cloud Run execution shows as failed.
 - Cloud Run task sharding: with CLOUD_RUN_TASK_INDEX/COUNT set, task i takes every N-th
-  unit (month for nyiso, half-year file for eia, point for weather). Units are disjoint,
-  so tasks never write the same object.
+  unit (month for nyiso, half-year file for eia, point for weather, station-year for isd).
+  Units are disjoint, so tasks never write the same object.
 - Politeness: NYISO/EIA are fetched sequentially with a pause between requests. Open-Meteo
   goes through a weighted-call budget and a per-minute/per-hour pacer (see openmeteo.py).
 """
@@ -25,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import io
 import json
 import logging
@@ -422,16 +429,19 @@ def read_points(text: str) -> list[Point]:
     return points
 
 
-def load_points(spec: str) -> list[Point]:
+def _read_text(spec: str) -> str:
+    """A small config file (points, stations) from a local path or gs://bucket/name."""
     if spec.startswith("gs://"):
-        from google.cloud import storage  # the image ships ingest/ only; points may live in GCS
+        from google.cloud import storage
 
         bucket, _, name = spec[5:].partition("/")
-        text = storage.Client().bucket(bucket).blob(name).download_as_text()
-    else:
-        with open(spec, encoding="utf-8") as f:
-            text = f.read()
-    return read_points(text)
+        return storage.Client().bucket(bucket).blob(name).download_as_text()
+    with open(spec, encoding="utf-8") as f:
+        return f.read()
+
+
+def load_points(spec: str) -> list[Point]:
+    return read_points(_read_text(spec))
 
 
 def year_chunks(
@@ -546,15 +556,20 @@ def run_weather(
     max_calls: float = 9000.0,
     pacer: openmeteo.Pacer | None = None,
     emit: Callable[[UnitRun], None] = lambda r: None,
+    refetch: frozenset[str] = frozenset(),
 ) -> list[UnitRun]:
-    """`plan` should already be this task's shard (see `weather_plan` + `shard` by point)."""
+    """`plan` should already be this task's shard (see `weather_plan` + `shard` by point).
+
+    `refetch`: point_ids whose landed chunks are fetched again (e.g. after a coordinate fix);
+    the new content lands under a new hash name and wins in Silver (latest as_of).
+    """
     session = session or requests.Session()
     now = now or utc_now()
     pacer = pacer or openmeteo.Pacer([(60, 500), (3600, 4500)])
     results: list[UnitRun] = []
     spent, skipped, skipped_weight, stop_reason = 0.0, 0, 0.0, None
     for c in plan:
-        if chunk_done(sink, c):
+        if c.point.point_id not in refetch and chunk_done(sink, c):
             continue  # resumable: landed by an earlier run (not logged: could be thousands)
         if stop_reason or spent + c.weight > max_calls:
             stop_reason = stop_reason or "skipped_budget"
@@ -587,6 +602,275 @@ def run_weather(
     return results
 
 
+# --------------------------------------------------------------------------- weather: NOAA
+#
+# Hourly actual temperatures from NOAA, one unit = one (station, year). Two products:
+# - ISD-Lite for years before ISD_GHCNH_FROM: one small fixed-width .gz per station-year,
+#   hourly, UTC, deg C x 10. NOAA froze ISD in Aug 2025 (isd-history END, the ISD-Lite
+#   files and the global-hourly access service all stop there).
+# - GHCNh (ISD's successor, same stations) for ISD_GHCNH_FROM onwards: one pipe-separated
+#   .psv per station-year with every observation (METAR, SPECI, SYNOP), deg C. We reduce it
+#   to ISD-Lite's rule: round each observation to the nearest hour, keep the closest one.
+# Both normalize to the Open-Meteo record shape (dataset "isd"); `model` tells them apart.
+
+ISD_LITE_URL = "https://noaa-isd-pds.s3.amazonaws.com/isd-lite/data/{year}/{usaf}-{wban}-{year}.gz"
+GHCNH_URL = (
+    "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/"
+    "by-year/{year}/psv/GHCNh_{gid}_{year}.psv"
+)
+ISD_FIRST_HOUR = datetime(2015, 7, 1, tzinfo=UTC)
+ISD_GHCNH_FROM = 2025
+ISD_CLOSE_AFTER = timedelta(days=60)  # late reports and QC revisions settle after a year ends
+ISD_MISSING = -9999
+# GHCNh temperature quality codes we accept: blank (no flag) and the legacy ISD "passed"
+# codes. ISD 2/3/6/7 are suspect/erroneous; GHCNh letter codes mark a failed QC check.
+GHCNH_OK_QC = frozenset({"", "0", "1", "4", "5", "9"})
+_STATION_PART = re.compile(r"^[A-Za-z0-9]+$")
+
+
+@dataclass(frozen=True)
+class IsdStation:
+    usaf: str
+    wban: str
+    ghcnh_id: str
+    point_ids: tuple[str, ...]
+
+    @property
+    def key(self) -> str:
+        return f"{self.usaf}-{self.wban}"
+
+
+@dataclass(frozen=True)
+class IsdUnit:
+    station: IsdStation
+    year: int
+
+    @property
+    def unit(self) -> str:
+        return f"isd/{self.station.key}/{self.year}"
+
+    def product(self, ghcnh_from: int = ISD_GHCNH_FROM) -> str:
+        return "isd-lite" if self.year < ghcnh_from else "ghcnh"
+
+
+def read_stations(text: str) -> list[IsdStation]:
+    """weather_station.csv -> one IsdStation per (usaf, wban), carrying all its point_ids."""
+    reader = csv.DictReader(io.StringIO(text.lstrip("﻿")))
+    missing = {"point_id", "usaf", "wban"} - set(reader.fieldnames or ())
+    if missing:
+        raise ValueError(f"stations file lacks columns {sorted(missing)}")
+    by_key: dict[tuple[str, str], tuple[str, list[str]]] = {}
+    for row in reader:
+        pid, usaf, wban = row["point_id"].strip(), row["usaf"].strip(), row["wban"].strip()
+        gid = (row.get("ghcnh_id") or "").strip()
+        if not _POINT_ID.match(pid):
+            raise ValueError(f"point_id {pid!r} is not path-safe")
+        for part in (usaf, wban) + ((gid,) if gid else ()):
+            if not _STATION_PART.match(part):
+                raise ValueError(f"station id part {part!r} is not path-safe")
+        _, pids = by_key.setdefault((usaf, wban), (gid, []))
+        if pid not in pids:
+            pids.append(pid)
+    return [IsdStation(u, w, g, tuple(p)) for (u, w), (g, p) in by_key.items()]
+
+
+def isd_plan(stations: Sequence[IsdStation], first_year: int, last_year: int) -> list[IsdUnit]:
+    first_year = max(first_year, ISD_FIRST_HOUR.year)
+    return [IsdUnit(s, y) for y in range(first_year, last_year + 1) for s in stations]
+
+
+def isd_url(u: IsdUnit, ghcnh_from: int = ISD_GHCNH_FROM) -> str:
+    s = u.station
+    if u.product(ghcnh_from) == "isd-lite":
+        return ISD_LITE_URL.format(year=u.year, usaf=s.usaf, wban=s.wban)
+    return GHCNH_URL.format(year=u.year, gid=s.ghcnh_id)
+
+
+def isd_raw_key(u: IsdUnit, sha16: str, ghcnh_from: int = ISD_GHCNH_FROM) -> str:
+    s, y = u.station, u.year
+    if u.product(ghcnh_from) == "isd-lite":
+        return f"bronze/raw/weather_isd/{y}/{s.usaf}-{s.wban}-{y}_{sha16}.gz"
+    return f"bronze/raw/weather_isd/{y}/GHCNh_{s.ghcnh_id}_{y}_{sha16}.psv.gz"
+
+
+def isd_norm_key(point_id: str, year: int, sha16: str) -> str:
+    return f"bronze/history/weather/isd/{point_id}_{year}_{sha16}.jsonl.gz"
+
+
+def isd_state_key(u: IsdUnit) -> str:
+    return f"_state/weather_isd/{u.station.key}/{u.year}.json"
+
+
+def c10_to_f(value: int) -> float | None:
+    """ISD-Lite air temperature (deg C x 10) -> deg F, -9999 -> None."""
+    return None if value == ISD_MISSING else round(value / 10 * 9 / 5 + 32, 2)
+
+
+def c_to_f(value: float) -> float:
+    return round(value * 9 / 5 + 32, 2)
+
+
+def parse_isd_lite(text: str) -> dict[datetime, float | None]:
+    """Fixed-width ISD-Lite lines -> {hour (UTC): temp_f}. Columns (isd-lite-format.txt):
+    year 1-4, month 6-7, day 9-10, hour 12-13, air temperature 14-19 (deg C x 10)."""
+    out: dict[datetime, float | None] = {}
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            ts = datetime(int(line[0:4]), int(line[5:7]), int(line[8:10]), int(line[11:13]),
+                          tzinfo=UTC)  # fmt: skip
+            temp = int(line[13:19])
+        except ValueError as exc:
+            raise ValueError(f"ISD-Lite line {n} unparsable: {line[:40]!r}") from exc
+        out.setdefault(ts, c10_to_f(temp))  # first wins on a (rare) duplicated hour
+    return out
+
+
+def parse_ghcnh(text: str) -> dict[datetime, float | None]:
+    """GHCNh PSV -> {hour (UTC): temp_f}, one value per hour: each observation is rounded to
+    the nearest hour and the valid one closest to it wins (ties: first in the file). An hour
+    whose observations all lack a usable temperature is kept as None."""
+    lines = text.lstrip("﻿").splitlines()
+    if not lines:
+        return {}
+    head = lines[0].split("|")
+    try:
+        i_date, i_t, i_q = (head.index(c) for c in
+                            ("DATE", "temperature", "temperature_Quality_Code"))  # fmt: skip
+    except ValueError as exc:
+        raise ValueError(f"GHCNh header lacks a column: {exc}") from exc
+    best: dict[datetime, tuple[float, float | None]] = {}
+    for line in lines[1:]:
+        f = line.split("|")
+        if len(f) <= max(i_date, i_t, i_q):
+            continue
+        obs = datetime.fromisoformat(f[i_date]).replace(tzinfo=UTC)
+        hour = (obs + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
+        off = abs((obs - hour).total_seconds())
+        raw_t, qc = f[i_t].strip(), f[i_q].strip()
+        temp = c_to_f(float(raw_t)) if raw_t and qc in GHCNH_OK_QC else None
+        prev = best.get(hour)
+        if prev is None or (temp is not None and (prev[1] is None or off < prev[0])):
+            best[hour] = (off, temp)
+    return {h: t for h, (_, t) in sorted(best.items())}
+
+
+def isd_records(
+    hours: dict[datetime, float | None],
+    point_id: str,
+    *,
+    model: str,
+    fetched_at: datetime,
+) -> tuple[list[dict], int]:
+    fetched, records, nulls = iso_z(fetched_at), [], 0
+    for ts in sorted(hours):
+        if ts < ISD_FIRST_HOUR:  # an hour rounded into the next year stays (Silver dedups)
+            continue
+        temp = hours[ts]
+        nulls += temp is None
+        records.append({"source": "noaa_isd", "dataset": "isd", "point_id": point_id,
+                        "ts_utc": ts.strftime("%Y-%m-%dT%H:%M:%SZ"), "temp_f": temp,
+                        "model": model, "fetched_at_utc": fetched,
+                        "row_num": len(records)})  # fmt: skip
+    return records, nulls
+
+
+def backfill_isd_unit(
+    u: IsdUnit, *, sink: landing.Sink, session, now: datetime, ghcnh_from: int = ISD_GHCNH_FROM
+) -> UnitRun:
+    product = u.product(ghcnh_from)
+    if product == "ghcnh" and not u.station.ghcnh_id:
+        return UnitRun("isd", u.unit, "error", error="station has no ghcnh_id")
+    url = isd_url(u, ghcnh_from)
+    run = UnitRun("isd", u.unit, "error", url)
+    closed = now.date() >= date(u.year + 1, 1, 1) + ISD_CLOSE_AFTER
+    state_key = isd_state_key(u)
+    state = _read_state(sink, state_key)
+    if (closed and state.get("closed") and state.get("product") == product
+            and set(u.station.point_ids) <= set(state.get("normalized", {}))):  # fmt: skip
+        run.status, run.digest = "already_landed", state.get("sha16")
+        return run
+    try:
+        res = fetch(url, session=session, timeout=(10.0, 300.0))
+    except FetchError as exc:
+        run.error = str(exc)
+        return run
+    run.attempts = res.attempts
+    if res.status == "not_found":
+        run.status = "not_published"  # no data for that station-year
+        return run
+    raw = res.content or b""
+    run.bytes, run.digest = len(raw), landing.content_digest(raw)
+    try:
+        if product == "isd-lite":
+            text = gzip.decompress(raw).decode("ascii", errors="replace")
+            hours, stored = parse_isd_lite(text), raw  # land the .gz exactly as served
+        else:
+            text = raw.decode("utf-8", errors="replace")
+            hours, stored = parse_ghcnh(text), landing.gzip_deterministic(raw)
+    except (OSError, EOFError, ValueError) as exc:
+        run.error = f"bad {product} file: {exc}"
+        return run
+    raw_key = isd_raw_key(u, run.digest[:16], ghcnh_from)
+    run.raw_written = _put_new(sink, raw_key, stored)
+    normalized = {}
+    for pid in u.station.point_ids:
+        records, nulls = isd_records(hours, pid, model=product, fetched_at=now)
+        body = landing.to_jsonl(records)
+        key = isd_norm_key(pid, u.year, landing.content_digest(body)[:16])
+        run.members_written += int(_put_new(sink, key, landing.gzip_deterministic(body)))
+        normalized[pid] = key
+        run.records, run.nulls = len(records), nulls  # per point; identical across points
+    run.members = len(normalized)
+    run.status = "landed" if (run.raw_written or run.members_written) else "unchanged"
+    _write_state(
+        sink,
+        state_key,
+        {
+            "closed": closed,
+            "product": product,
+            "last_modified": res.last_modified,
+            "sha16": run.digest[:16],
+            "raw": raw_key,
+            "normalized": normalized,
+            "records": run.records,
+            "nulls": run.nulls,
+            "checked_at": iso_z(now),
+        },
+    )
+    return run
+
+
+def run_isd(
+    plan: Sequence[IsdUnit],
+    *,
+    sink: landing.Sink,
+    session=None,
+    now: datetime | None = None,
+    task: tuple[int, int] = (0, 1),
+    pause: float = 1.0,
+    ghcnh_from: int = ISD_GHCNH_FROM,
+    sleep: Sleep = time.sleep,
+    emit: Callable[[UnitRun], None] = lambda r: None,
+) -> list[UnitRun]:
+    session = session or requests.Session()
+    now = now or utc_now()
+    results = []
+    for u in shard(plan, *task):
+        run = _timed(
+            lambda u=u: backfill_isd_unit(
+                u, sink=sink, session=session, now=now, ghcnh_from=ghcnh_from
+            ),
+            fallback=UnitRun("isd", u.unit, "error"),
+        )
+        results.append(run)
+        emit(run)
+        if run.attempts:
+            sleep(pause)
+    return results
+
+
 # --------------------------------------------------------------------------- shared
 
 
@@ -611,14 +895,24 @@ def _print(run: UnitRun) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("kind", choices=("nyiso", "eia", "weather"))
+    parser.add_argument("kind", choices=("nyiso", "eia", "weather", "isd"))
     parser.add_argument("--sink", default=os.environ.get("GRIDWATCH_SINK", "local:data/landing"))
-    parser.add_argument("--start", help="nyiso/eia: YYYY-MM; weather: YYYY-MM-DD")
-    parser.add_argument("--end", help="nyiso/eia: YYYY-MM; weather: YYYY-MM-DD")
+    parser.add_argument("--start", help="nyiso/eia: YYYY-MM; weather: YYYY-MM-DD; isd: YYYY")
+    parser.add_argument("--end", help="nyiso/eia: YYYY-MM; weather: YYYY-MM-DD; isd: YYYY")
+    parser.add_argument("--stations", default="models/reference/weather_station.csv")
+    parser.add_argument(
+        "--ghcnh-from",
+        type=int,
+        default=ISD_GHCNH_FROM,
+        help="isd only: first year read from GHCNh instead of ISD-Lite",
+    )
     parser.add_argument("--datasets", default=",".join(NYISO_DATASETS), help="nyiso only")
     parser.add_argument("--pause", type=float, default=1.0, help="seconds between requests")
     parser.add_argument("--points", default="models/reference/weather_point.csv")
     parser.add_argument("--kinds", default="era5,forecast_d1", help="weather only")
+    parser.add_argument(
+        "--refetch-points", default="", help="weather only: comma list of point_ids to fetch again"
+    )
     parser.add_argument("--max-calls", type=float, default=9000.0, help="weighted, whole job")
     parser.add_argument("--per-minute", type=float, default=500.0, help="weighted, whole job")
     parser.add_argument("--per-hour", type=float, default=4500.0, help="weighted, whole job")
@@ -665,6 +959,19 @@ def main(argv: list[str] | None = None) -> int:
                               "files": [f"{y}_{h}" for y, h in mine]}))  # fmt: skip
             return 0
         results = run_eia(files, sink=sink, now=now, task=task, pause=args.pause, emit=_print)
+    elif args.kind == "isd":
+        stations = read_stations(_read_text(args.stations))
+        plan = isd_plan(stations, int(args.start or 2015), int(args.end or now.year))
+        if args.dry_run:
+            mine = shard(plan, *task)
+            print(json.dumps({"event": "backfill_plan", "kind": "isd", "task": task,
+                              "stations": len(stations), "units": len(mine),
+                              "points": sum(len(s.point_ids) for s in stations)}))  # fmt: skip
+            return 0
+        results = run_isd(
+            plan, sink=sink, now=now, task=task, pause=args.pause,
+            ghcnh_from=args.ghcnh_from, emit=_print,
+        )  # fmt: skip
     else:
         kinds = [k.strip() for k in args.kinds.split(",") if k.strip()]
         if set(kinds) - set(openmeteo.KINDS):
@@ -689,9 +996,11 @@ def main(argv: list[str] | None = None) -> int:
             }))  # fmt: skip
             return 0
         pacer = openmeteo.Pacer([(60, args.per_minute / n), (3600, args.per_hour / n)])
+        refetch = frozenset(p for p in args.refetch_points.split(",") if p)
         results = run_weather(
-            plan, sink=sink, now=now, max_calls=args.max_calls / n, pacer=pacer, emit=_print
-        )
+            plan, sink=sink, now=now, max_calls=args.max_calls / n, pacer=pacer, emit=_print,
+            refetch=refetch,
+        )  # fmt: skip
 
     failed = [r for r in results if r.status in FAILED]
     counts: dict[str, int] = {}

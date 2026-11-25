@@ -139,6 +139,7 @@ _Q = [
         "One hand-checkable hour",
         {"ba_code": "NYIS", "hour_start_utc": None},
     ),
+    Query("check_temp_sources", "checks/temp_sources.sql", "Station vs ERA5 temperature, per BA"),
     Query("check_key_uniqueness", "checks/key_uniqueness.sql", "Keys and SCD2 joins"),
     Query("check_reconciliation", "checks/reconciliation.sql", "Source vs warehouse (stage 3)"),
     Query(

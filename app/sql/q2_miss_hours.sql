@@ -11,6 +11,9 @@
 -- * A miss hour is APE > its norm, so by construction about 10 % of hours are misses per BA. The
 --   question is whether they coincide with weather misses: compare the mean |temp error| and the
 --   share of "big" temp errors in miss hours vs the other hours (TEMP_ERR_LIFT > 1 = yes).
+-- * |temp error| = |TEMP_FORECAST_F - TEMP_ERA5_F|: GFS day-1 forecast vs ERA5 reanalysis, both
+--   gridded, so a constant station-vs-grid offset (TEMP_ACTUAL_F is NOAA ISD) cannot pose as a
+--   weather miss. The norm's regime still comes from REGIME_KEY (station temperature), as in Q4.
 -- * Each evaluated hour joins at most one fine and one fallback norm row (the norm table's key is
 --   BA x month x local hour x regime), so the joins cannot multiply rows.
 WITH norm_fine AS (
@@ -29,7 +32,7 @@ evaluated AS (
         f.BA_CODE,
         COALESCE(cur.BA_NAME, f.BA_CODE) AS BA_NAME,
         f.ABS_PCT_ERROR,
-        ABS(f.TEMP_FORECAST_F - f.TEMP_ACTUAL_F) AS ABS_TEMP_ERR_F,
+        ABS(f.TEMP_FORECAST_F - f.TEMP_ERA5_F) AS ABS_TEMP_ERR_F,
         COALESCE(IFF(nf.N_HOURS >= 20, nf.P90, NULL), nc.P90) AS NORM_P90
     FROM GRIDWATCH.DW.FACT_BA_HOUR f
     LEFT JOIN GRIDWATCH.DW.DIM_BA cur
@@ -43,7 +46,7 @@ evaluated AS (
     WHERE d.DATE BETWEEN TO_DATE(:start_date) AND TO_DATE(:end_date)
       AND f.ABS_PCT_ERROR IS NOT NULL
       AND f.TEMP_FORECAST_F IS NOT NULL
-      AND f.TEMP_ACTUAL_F IS NOT NULL
+      AND f.TEMP_ERA5_F IS NOT NULL
       AND NOT COALESCE(f.IS_OUTLIER, FALSE)
       AND NOT COALESCE(f.DQ_SUSPECT, FALSE)
       AND NOT COALESCE(cur.IS_REGION, FALSE)

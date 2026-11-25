@@ -92,6 +92,7 @@ TABLES: dict[str, tuple[str, ...]] = {
         "DQ_SUSPECT",
         "TEMP_ACTUAL_F",
         "TEMP_FORECAST_F",
+        "TEMP_ERA5_F",
         "TEMP_ERROR_F",
         "REVISION_COUNT",
         "SOURCE",
@@ -260,13 +261,15 @@ METRICS: dict[str, str] = {
     ),
     "bias_pct": ("bias_pct = sum(error_mw) / sum(demand_mw). Positive = systematic over-forecast."),
     "temp_error_f": (
-        "Temperature forecast error in deg F. The app computes it as temp_forecast_f - "
-        "temp_actual_f (day-1 GFS forecast vs ERA5 actual, population-weighted over the BA's "
-        "weather points), so a positive value means the forecast was too warm. Data from 2021 on."
+        "Temperature forecast error in deg F: temp_forecast_f - temp_era5_f (day-1 GFS forecast "
+        "vs ERA5 reanalysis, both gridded and population-weighted over the BA's weather points), "
+        "so a positive value means the forecast was too warm. Grid vs grid on purpose: "
+        "temp_actual_f (NOAA ISD stations) would add a station-vs-grid offset. Data from 2021 on."
     ),
     "regime_key": (
-        "Temperature regime of the hour from the actual temperature (deg F): 1 <20, 2 20-35, "
-        "3 35-50, 4 50-65, 5 65-80, 6 80-90, 7 >=90. 'Similar weather' means the same regime."
+        "Temperature regime of the hour from temp_actual_f (NOAA ISD stations, deg F): 1 <20, "
+        "2 20-35, 3 35-50, 4 50-65, 5 65-80, 6 80-90, 7 >=90. 'Similar weather' means the same "
+        "regime."
     ),
     "season": "Season of the BA's local date: DJF winter, MAM spring, JJA summer, SON fall.",
     "norm_p90": (

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import sqlite3
+import zlib
 from functools import cached_property
 from typing import Any
 
@@ -168,7 +169,11 @@ def _ba_frames(rng: np.random.Generator) -> pd.DataFrame:
             + rng.normal(0, 3, n)
         )
         temp_err = rng.normal(0, 2.2, n) + np.where(rng.random(n) < 0.05, rng.normal(0, 8, n), 0)
-        temp_fc = temp + temp_err
+        # ERA5 (gridded) = station temperature + a per-BA station-vs-grid offset + noise. A separate
+        # generator per BA keeps the main random stream (and every other demo number) unchanged.
+        era_rng = np.random.default_rng(zlib.crc32(code.encode()))
+        temp_era5 = temp + era_rng.normal(0, 1.5) + era_rng.normal(0, 1.0, n)
+        temp_fc = temp_era5 + temp_err  # the GFS forecast misses the grid value by temp_err
         shape = 1 + 0.12 * np.sin(2 * np.pi * (lh - 10) / 24)
         weather = 1 + 0.009 * np.clip(temp - 65, 0, None) + 0.006 * np.clip(50 - temp, 0, None)
         demand = base * shape * weather * (1 + rng.normal(0, 0.01, n))
@@ -180,6 +185,7 @@ def _ba_frames(rng: np.random.Generator) -> pd.DataFrame:
         future = hours > ANCHOR
         demand = np.where(future, np.nan, demand)
         temp = np.where(future, np.nan, temp)
+        temp_era5 = np.where(future, np.nan, temp_era5)
         df = pd.DataFrame(
             {
                 "BA_CODE": code,
@@ -194,6 +200,7 @@ def _ba_frames(rng: np.random.Generator) -> pd.DataFrame:
                 "FORECAST_MW": np.round(fc, 1),
                 "TEMP_ACTUAL_F": np.round(temp, 1),
                 "TEMP_FORECAST_F": np.round(temp_fc, 1),
+                "TEMP_ERA5_F": np.round(temp_era5, 1),
                 "DQ_SUSPECT": dq,
             }
         )
@@ -204,7 +211,7 @@ def _ba_frames(rng: np.random.Generator) -> pd.DataFrame:
     ape = ba["ERROR_MW"].abs() / ba["DEMAND_MW"]
     ba["ABS_PCT_ERROR"] = ape.where(ba["DEMAND_MW"] > 0)
     ba["IS_OUTLIER"] = (ba["ABS_PCT_ERROR"] > 0.5).fillna(False)
-    ba["TEMP_ERROR_F"] = ba["TEMP_FORECAST_F"] - ba["TEMP_ACTUAL_F"]
+    ba["TEMP_ERROR_F"] = ba["TEMP_FORECAST_F"] - ba["TEMP_ERA5_F"]
     ba["REGIME_KEY"] = regime_of(ba["TEMP_ACTUAL_F"])
     _add_calendar(ba)
     return ba
@@ -618,14 +625,14 @@ class DemoDB:
     # -- Q2
     def _weather(self, p: dict) -> pd.DataFrame:
         df = _between(self._ranked(), p["start_date"], p["end_date"])
-        df = df.dropna(subset=["TEMP_ACTUAL_F", "TEMP_FORECAST_F"])
+        df = df.dropna(subset=["TEMP_ERA5_F", "TEMP_FORECAST_F"])
         return self._season(df, p.get("season"))
 
     def _q2_temp_bins(self, p: dict) -> pd.DataFrame:
         df = self._weather(p)
         if p["ba_code"]:
             df = df[df["BA_CODE"] == p["ba_code"]]
-        te = (df["TEMP_FORECAST_F"] - df["TEMP_ACTUAL_F"]).abs()
+        te = (df["TEMP_FORECAST_F"] - df["TEMP_ERA5_F"]).abs()
         edges = [0, 1, 2, 4, 6, 10, np.inf]
         labels = ["0-1F", "1-2F", "2-4F", "4-6F", "6-10F", ">=10F"]
         key = pd.cut(te, edges, right=False, labels=range(1, 7)).astype(int)
@@ -664,7 +671,7 @@ class DemoDB:
         for (code, name), g in df.groupby(["BA_CODE", "BA_NAME"]):
             if len(g) < int(p["min_hours"]):
                 continue
-            te = g["TEMP_FORECAST_F"] - g["TEMP_ACTUAL_F"]
+            te = g["TEMP_FORECAST_F"] - g["TEMP_ERA5_F"]
             signed = g["ERROR_MW"] / g["DEMAND_MW"]
             s_abs, r2_abs, c_abs = _regr(g["ABS_PCT_ERROR"], te.abs())
             s_sig, r2_sig, c_sig = _regr(signed, te)
@@ -692,7 +699,7 @@ class DemoDB:
         ev = self._weather(p).copy()
         ev["NORM"] = _norm_join(ev, hist, "BA_CODE")
         ev = ev[ev["NORM"].notna()]
-        ev["TE"] = (ev["TEMP_FORECAST_F"] - ev["TEMP_ACTUAL_F"]).abs()
+        ev["TE"] = (ev["TEMP_FORECAST_F"] - ev["TEMP_ERA5_F"]).abs()
         ev["MISS"] = ev["ABS_PCT_ERROR"] > ev["NORM"]
         ev["BIG"] = (ev["TE"] >= float(p["big_temp_err_f"])).astype(float)
         rows = []
@@ -932,6 +939,7 @@ class DemoDB:
             ("FACT_BA_HOUR", "ABS_PCT_ERROR null", b["ABS_PCT_ERROR"].isna().mean(), 0.30),
             ("FACT_BA_HOUR", "TEMP_ACTUAL_F null", b["TEMP_ACTUAL_F"].isna().mean(), None),
             ("FACT_BA_HOUR", "TEMP_FORECAST_F null", b["TEMP_FORECAST_F"].isna().mean(), None),
+            ("FACT_BA_HOUR", "TEMP_ERA5_F null", b["TEMP_ERA5_F"].isna().mean(), None),
             ("FACT_BA_HOUR", "IS_OUTLIER share", b["IS_OUTLIER"].mean(), 0.05),
             ("FACT_BA_HOUR", "DQ_SUSPECT share", b["DQ_SUSPECT"].mean(), 0.20),
             ("FACT_NYISO_ZONE_HOUR", "ACTUAL_MW null", z["ACTUAL_MW"].isna().mean(), 0.05),
@@ -1050,6 +1058,31 @@ class DemoDB:
             "REGIME_OK": r["REGIME_KEY"] == reg,
         }
         return pd.DataFrame([row])
+
+    def _check_temp_sources(self, p: dict) -> pd.DataFrame:
+        rows = []
+        for (code, name), g in self.ba.groupby(["BA_CODE", "BA_NAME"]):
+            diff = g["TEMP_ACTUAL_F"] - g["TEMP_ERA5_F"]
+            both = g[diff.notna()]
+            if both.empty:
+                continue
+            rows.append(
+                [
+                    code,
+                    name,
+                    len(g),
+                    int(g["TEMP_ACTUAL_F"].notna().sum()),
+                    int(g["TEMP_ERA5_F"].notna().sum()),
+                    len(both),
+                    diff.mean(),
+                    diff.std(),
+                    diff.abs().mean(),
+                    both["TEMP_ACTUAL_F"].corr(both["TEMP_ERA5_F"]),
+                ]
+            )
+        out = pd.DataFrame(rows, columns=_cols("check_temp_sources"))
+        out["_K"] = out["MEAN_DIFF_F"].abs()
+        return out.sort_values(["_K", "BA_CODE"], ascending=[False, True]).drop(columns="_K")
 
     def _check_key_uniqueness(self, p: dict) -> pd.DataFrame:
         b = self.ba

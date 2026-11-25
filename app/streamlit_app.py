@@ -695,6 +695,12 @@ def page_checks() -> None:
         "Each BA has 24 rows per UTC day; demand within 25 % of the same weekday a week earlier.",
         check_date=None,
     )
+    check(
+        "check_temp_sources",
+        "Station vs ERA5 temperature, per BA",
+        "NOAA ISD (station, drives regimes) minus ERA5 (grid, Q2's actual). Q2 measures the "
+        "forecast error against ERA5 so this offset does not count as a forecast miss.",
+    )
     st.subheader("One hour by hand")
     ba = st.selectbox("BA", ba_options(), key="chk_ba")
     ex = load("check_example_hour", ba_code=ba, hour_start_utc=None)

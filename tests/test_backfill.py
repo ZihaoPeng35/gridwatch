@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from ingest import backfill, landing, nyiso, openmeteo
+from models.reference import build_weather_stations as bws
 
 NOW = datetime(2026, 11, 25, 15, 0, tzinfo=UTC)  # 10:00 ET
 PAL = nyiso.DATASETS["pal"]
@@ -352,3 +353,226 @@ def test_pacer_waits_for_window():
     assert slept == []
     p.acquire(26)  # must wait until the first 26 expires at t=60
     assert t["now"] == pytest.approx(60.01)
+
+
+# --------------------------------------------------------------------------- weather: NOAA ISD
+
+
+def isd_line(y, m, d, h, temp_c10):
+    rest = (-22, 10187, 320, 67, -9999, -1, -9999)
+    return f"{y:4d} {m:02d} {d:02d} {h:02d}{temp_c10:6d}" + "".join(f"{v:6d}" for v in rest)
+
+
+STATIONS_CSV = (
+    "point_id,usaf,wban,icao,ghcnh_id,station_name,station_lat,station_lon,distance_km,begin,end\n"
+    "chi-a,725340,14819,KMDW,USW00014819,MIDWAY,41.784,-87.755,8.3,19730101,20250827\n"
+    "chi-b,725340,14819,KMDW,USW00014819,MIDWAY,41.784,-87.755,12.0,19730101,20250827\n"
+    "nyc,725053,94728,KNYC,USW00094728,CENTRAL PARK,40.779,-73.969,13.2,20050101,20250827\n"
+)
+GHCNH_HEAD = (
+    "STATION|Station_name|DATE|Year|Month|Day|Hour|Minute|temperature|"
+    "temperature_Measurement_Code|temperature_Quality_Code|temperature_Report_Type\n"
+)
+
+
+def ghcnh_row(ts, temp, qc=""):
+    return f"USW00014819|MIDWAY|{ts}|0|0|0|0|0|{temp}||{qc}|FM15\n"
+
+
+def test_isd_lite_fixed_width_parse_missing_and_negative():
+    lines = [
+        isd_line(2024, 1, 1, 0, 11),
+        isd_line(2024, 1, 1, 1, -9999),
+        isd_line(2024, 1, 1, 2, -178),
+        isd_line(2024, 1, 1, 2, 500),
+    ]
+    hours = backfill.parse_isd_lite("\n".join(lines) + "\n\n")
+    t0 = datetime(2024, 1, 1, tzinfo=UTC)
+    assert hours[t0] == pytest.approx(33.98)  # 1.1 C
+    assert hours[t0.replace(hour=1)] is None  # -9999 = missing
+    assert hours[t0.replace(hour=2)] == pytest.approx(-0.04)  # -17.8 C; first of a dup hour
+    assert backfill.c10_to_f(0) == 32.0 and backfill.c10_to_f(-400) == -40.0
+    assert backfill.c10_to_f(-9999) is None
+    with pytest.raises(ValueError, match="line 1"):
+        backfill.parse_isd_lite("garbage line here\n")
+
+
+def test_ghcnh_reduces_to_one_value_per_hour_closest_valid_wins():
+    rows = [
+        ghcnh_row("2026-01-01T00:00:00", "1.7"),  # hour 00, offset 0
+        ghcnh_row("2026-01-01T00:07:00", "0.6"),  # hour 00, farther
+        ghcnh_row("2026-01-01T00:51:00", "0.0"),  # rounds to 01:00
+        ghcnh_row("2026-01-01T01:20:00", "9.0"),  # hour 01, farther than 00:51
+        ghcnh_row("2026-01-01T02:00:00", "5.0", "7"),  # failed QC: ignored
+        ghcnh_row("2026-01-01T02:10:00", "-10.0", "1"),
+        ghcnh_row("2026-01-01T03:00:00", ""),  # no temperature at all
+        "short|line\n",
+    ]
+    h = backfill.parse_ghcnh(GHCNH_HEAD + "".join(rows))
+    t0 = datetime(2026, 1, 1, tzinfo=UTC)
+    assert h[t0] == pytest.approx(35.06)
+    assert h[t0.replace(hour=1)] == 32.0
+    assert h[t0.replace(hour=2)] == 14.0
+    assert h[t0.replace(hour=3)] is None and len(h) == 4
+    with pytest.raises(ValueError, match="header"):
+        backfill.parse_ghcnh("STATION|DATE\n")
+
+
+def test_isd_records_match_open_meteo_shape_and_start_2015_07():
+    hours = {
+        datetime(2015, 6, 30, 23, tzinfo=UTC): 70.0,
+        datetime(2015, 7, 1, tzinfo=UTC): None,
+        datetime(2015, 7, 1, 1, tzinfo=UTC): 71.5,
+    }
+    recs, nulls = backfill.isd_records(hours, "nyc", model="isd-lite", fetched_at=NOW)
+    assert nulls == 1 and [r["row_num"] for r in recs] == [0, 1]
+    assert recs[1] == {
+        "source": "noaa_isd",
+        "dataset": "isd",
+        "point_id": "nyc",
+        "ts_utc": "2015-07-01T01:00:00Z",
+        "temp_f": 71.5,
+        "model": "isd-lite",
+        "fetched_at_utc": "2026-11-25T15:00:00Z",
+        "row_num": 1,
+    }
+    body = json.loads(om_body("temperature_2m", ["2025-01-01T00:00"], [1.0]))
+    om, _ = openmeteo.normalize(openmeteo.KINDS["era5"], "nyc", body, fetched_at=NOW)
+    assert set(om[0]) == set(recs[0])  # same record shape as the Open-Meteo normalizer
+
+
+def _station(lat, lon, icao="KXXX", gid="USW00000001", usaf="720000"):
+    return bws.Station(usaf, "00001", "S", icao, lat, lon, "20000101", "20250827", gid)
+
+
+def test_station_list_parsing_applies_country_coverage_and_ghcnh_id():
+    ghcnh = (
+        "GHCN_ID,LATITUDE,LONGITUDE,ELEVATION,STATE,NAME,GSN,HCN,WMO_ID,ICAO,ISO_CODE\n"
+        "USW00014819,0,0,0,IL,X,,,,KMDW,US\n"
+        "USI0000KSXS,0,0,0,AL,Y,,,,KSXS,US\n"
+    )
+    ids, by_icao = bws.read_ghcnh_ids(ghcnh)
+    head = '"USAF","WBAN","STATION NAME","CTRY","STATE","ICAO","LAT","LON","ELEV(M)","BEGIN","END"'
+    rows = [
+        '"725340","14819","MIDWAY","US","IL","KMDW","+41.784","-087.755","+1","19730101","20250827"',
+        '"722219","99999","SHELL","US","AL","KSXS","+31.363","-085.849","+1","20131211","20250824"',
+        '"720001","99999","NEW","US","IL","KNEW","+41.8","-087.7","+1","20190101","20250827"',
+        '"720002","99999","DEAD","US","IL","KDED","+41.8","-087.7","+1","19730101","20200101"',
+        '"720003","99999","ABROAD","CA","","CYYZ","+41.8","-087.7","+1","19730101","20250827"',
+    ]
+    st = bws.read_isd_history("\n".join([head, *rows]) + "\n", ids, by_icao)
+    # late BEGIN, early END and non-U.S. are dropped; WBAN 99999 is matched by ICAO
+    assert [(s.usaf, s.ghcnh_id) for s in st] == [
+        ("725340", "USW00014819"),
+        ("722219", "USI0000KSXS"),
+    ]
+
+
+def test_station_selection_nearest_icao_first_and_max_distance():
+    assert bws.haversine_km(0, 0, 0, 1) == pytest.approx(111.2, abs=0.1)
+    near_no_icao = _station(40.0, -88.0, icao="", usaf="1")  # ~1 km
+    icao = _station(40.1, -88.0, usaf="2")  # ~12 km
+    farther_icao = _station(40.2, -88.0, usaf="3")
+    s, d = bws.select_station(39.99, -88.0, [farther_icao, near_no_icao, icao])
+    assert s.usaf == "2" and d == pytest.approx(12.2, abs=0.2)  # ICAO preferred over nearer
+    s, _ = bws.select_station(39.99, -88.0, [near_no_icao, icao], is_live=lambda x: x.usaf != "2")
+    assert s.usaf == "1"  # no live ICAO station within range: nearest without
+    assert bws.select_station(39.99, -88.0, [_station(41.0, -88.0)]) is None  # > 60 km
+    assert bws.select_station(39.99, -88.0, [_station(40.0, -88.0, gid="")]) is None
+    rows, unmapped = bws.build_rows(
+        [
+            {"point_id": "a", "lat": "39.99", "lon": "-88"},
+            {"point_id": "b", "lat": "0", "lon": "0"},
+        ],
+        [icao],
+        is_live=lambda s: True,
+    )
+    assert [r["point_id"] for r in rows] == ["a"] and unmapped == ["b"]
+    assert set(rows[0]) == set(bws.COLUMNS)
+
+
+def test_isd_stations_group_points_shard_and_reject_unsafe_ids():
+    st = backfill.read_stations(STATIONS_CSV)
+    assert [(s.key, s.point_ids) for s in st] == [
+        ("725340-14819", ("chi-a", "chi-b")),
+        ("725053-94728", ("nyc",)),
+    ]
+    with pytest.raises(ValueError, match="path-safe"):
+        backfill.read_stations("point_id,usaf,wban\nx,../a,1\n")
+    plan = backfill.isd_plan(st, 2014, 2026)
+    assert len(plan) == 2 * 12 and plan[0].year == 2015  # nothing before 2015
+    shards = [backfill.shard(plan, i, 4) for i in range(4)]
+    assert sorted(u.unit for sh in shards for u in sh) == sorted(u.unit for u in plan)
+
+
+def test_isd_paths_and_urls():
+    s = backfill.read_stations(STATIONS_CSV)[0]
+    old, new = backfill.IsdUnit(s, 2024), backfill.IsdUnit(s, 2025)
+    assert backfill.isd_url(old) == (
+        "https://noaa-isd-pds.s3.amazonaws.com/isd-lite/data/2024/725340-14819-2024.gz"
+    )
+    assert backfill.isd_url(new).endswith("/by-year/2025/psv/GHCNh_USW00014819_2025.psv")
+    assert backfill.isd_raw_key(old, "a" * 16) == (
+        "bronze/raw/weather_isd/2024/725340-14819-2024_aaaaaaaaaaaaaaaa.gz"
+    )
+    assert backfill.isd_raw_key(new, "b" * 16) == (
+        "bronze/raw/weather_isd/2025/GHCNh_USW00014819_2025_bbbbbbbbbbbbbbbb.psv.gz"
+    )
+    assert backfill.isd_norm_key("chi-a", 2024, "c" * 16) == (
+        "bronze/history/weather/isd/chi-a_2024_cccccccccccccccc.jsonl.gz"
+    )
+    assert backfill.isd_state_key(old) == "_state/weather_isd/725340-14819/2024.json"
+    assert new.product(ghcnh_from=2027) == "isd-lite"
+
+
+def _isd_server(gz_2024: bytes, psv_2026: list):
+    def serve(url, headers):
+        if url.endswith("725340-14819-2024.gz"):
+            return Resp(200, gz_2024)
+        if url.endswith("GHCNh_USW00014819_2026.psv"):
+            return Resp(200, psv_2026[0])
+        return Resp(404)
+
+    return serve
+
+
+def test_isd_backfill_lands_shared_station_once_and_resumes_closed_years(tmp_path):
+    sink = landing.LocalSink(tmp_path)
+    lines = [isd_line(2024, 1, 1, 0, 11), isd_line(2024, 1, 1, 1, -9999)]
+    gz = gzip.compress(("\n".join(lines) + "\n").encode())
+    psv = [(GHCNH_HEAD + ghcnh_row("2026-11-20T00:00:00", "1.0")).encode()]
+    http = FakeHttp({"https://": _isd_server(gz, psv)})
+    chi = backfill.read_stations(STATIONS_CSV)[:1]
+    plan = backfill.isd_plan(chi, 2024, 2026)  # 2024 isd-lite, 2025 missing, 2026 ghcnh (open)
+    runs = backfill.run_isd(plan, sink=sink, session=http, now=NOW, sleep=lambda s: None)
+    assert [r.status for r in runs] == ["landed", "not_published", "landed"]
+    assert runs[0].members_written == 2 and runs[0].records == 2 and runs[0].nulls == 1
+    sha = landing.content_digest(gz)[:16]
+    raw = tmp_path / f"bronze/raw/weather_isd/2024/725340-14819-2024_{sha}.gz"
+    assert raw.read_bytes() == gz  # landed as served
+    norm = sorted((tmp_path / "bronze/history/weather/isd").glob("chi-*_2024_*.jsonl.gz"))
+    assert [p.name[:5] for p in norm] == ["chi-a", "chi-b"]  # one download, one file per point
+    rec = json.loads(gzip.decompress(norm[0].read_bytes()).splitlines()[0])
+    assert rec["model"] == "isd-lite" and rec["temp_f"] == pytest.approx(33.98)
+    ghcnh_raw = tmp_path / "bronze/raw/weather_isd/2026"
+    assert len(list(ghcnh_raw.glob("GHCNh_USW00014819_2026_*.psv.gz"))) == 1
+
+    psv[0] += ghcnh_row("2026-11-21T00:00:00", "2.0").encode()  # the current year grew
+    n = len(http.urls)
+    runs = backfill.run_isd(plan, sink=sink, session=http, now=NOW, sleep=lambda s: None)
+    assert [r.status for r in runs] == ["already_landed", "not_published", "landed"]
+    assert len(http.urls) == n + 2  # closed 2024 skipped without HTTP; 2026 re-fetched
+    assert len(list(ghcnh_raw.glob("GHCNh_*.psv.gz"))) == 2  # new content, new name
+    assert len(list((tmp_path / "bronze/history/weather/isd").glob("chi-a_2026_*"))) == 2
+
+    runs = backfill.run_isd(plan, sink=sink, session=http, now=NOW, sleep=lambda s: None)
+    assert runs[2].status == "unchanged"  # same content again: nothing new written
+
+
+def test_isd_bad_file_is_an_error_and_lands_nothing(tmp_path):
+    http = FakeHttp({"https://": Resp(200, b"<html>not gzip</html>")})
+    plan = backfill.isd_plan(backfill.read_stations(STATIONS_CSV)[:1], 2024, 2024)
+    sink = landing.LocalSink(tmp_path)
+    [run] = backfill.run_isd(plan, sink=sink, session=http, now=NOW, sleep=lambda s: None)
+    assert run.status == "error" and "bad isd-lite file" in run.error
+    assert not (tmp_path / "bronze").exists() and not (tmp_path / "_state").exists()

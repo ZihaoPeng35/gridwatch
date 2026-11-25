@@ -47,6 +47,31 @@ python -m models.cloudsql.export_reference --sink gcs:<bucket>   # reference/{ta
   start of history; each later vintage Y = July 1 of Y + 1 (estimates refer to July 1 of Y and are
   published the following spring).
 
+## Weather stations (`weather_station.csv`)
+
+```
+python -m models.reference.build_weather_stations --download   # station lists -> data/reference_raw/
+```
+
+One row per weather point: the NOAA station whose hourly *actual* temperatures stand in for the
+point (`python -m ingest.backfill isd`). Columns: `point_id, usaf, wban, icao, ghcnh_id,
+station_name, station_lat, station_lon, distance_km, begin, end` (`begin`/`end` from isd-history).
+
+- **Two NOAA products.** ISD-Lite (hourly, UTC, one small file per station-year) covers the
+  closed years. NOAA froze ISD in Aug 2025 (isd-history `END` and the ISD-Lite files stop there),
+  so 2025 onwards comes from its successor GHCNh (same stations; `ghcnh_id` = `USW000` + WBAN,
+  else matched by ICAO). On Chicago Midway Jan-Aug 2025, our hourly reduction of GHCNh equals the
+  ISD-Lite value in 99.6% of hours.
+- **Eligible station**: U.S., `BEGIN <= 20150701` and `END >= 20250701` (alive until ISD's end),
+  has a GHCNh id, and GHCNh serves its current-year file (HTTP HEAD; `--no-verify` skips this).
+- **Choice**: haversine distance from the point; the nearest eligible station **with an ICAO code**
+  (an airport) within 60 km, else the nearest eligible one without. Beyond 60 km the point is
+  reported as unmapped. Points may share a station (the backfill downloads it once).
+- **Known proxy**: `ca-san-francisco` maps to Half Moon Bay (52.5 km): the Gazetteer internal
+  point of San Francisco city lies offshore (the city includes the Farallon Islands), so SFO is
+  out of range. `nd-williston` maps to Watford City (52.7 km): Williston's airport moved in 2019
+  (KISN -> KXWA), so neither record covers 2015-2025 on its own.
+
 ## Sources
 
 - U.S. Energy Information Administration, *EIA-930 Reference Tables*,
@@ -59,5 +84,13 @@ python -m models.cloudsql.export_reference --sink gcs:<bucket>   # reference/{ta
   `.../geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_place_national.zip`. Public domain.
 - NYISO public market data, `http://mis.nyiso.com/public/csv/pal/{YYYYMMDD}pal.csv` (zone names and
   PTIDs only; the file itself is not redistributed).
+- NOAA National Centers for Environmental Information, *Integrated Surface Database (ISD-Lite)*:
+  station history https://www.ncei.noaa.gov/pub/data/noaa/isd-history.csv and data
+  `https://noaa-isd-pds.s3.amazonaws.com/isd-lite/data/{YYYY}/{USAF}-{WBAN}-{YYYY}.gz` (NOAA Open
+  Data Dissemination; format: `isd-lite/isd-lite-format.txt`). Public domain.
+- NOAA National Centers for Environmental Information, *Global Historical Climatology Network
+  hourly (GHCNh)*: station list `.../global-historical-climatology-network/hourly/doc/ghcnh-station-list.csv`
+  and `.../hourly/access/by-year/{YYYY}/psv/GHCNh_{id}_{YYYY}.psv` on www.ncei.noaa.gov/oa.
+  Public domain.
 - The place-to-BA mapping in `ba_places.csv` is the team's curation from public BA service-territory
   descriptions; it is an approximation for weather weighting, not an official footprint.

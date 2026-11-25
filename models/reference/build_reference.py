@@ -91,6 +91,10 @@ BA_COLUMNS = (
 )  # fmt: skip
 ZONE_COLUMNS = ("ptid", "zone_name", "isolf_name", "valid_from")
 POINT_COLUMNS = ("point_id", "place_name", "state", "lat", "lon", "census_geoid")
+# Gazetteer internal points that fall outside the populated city: San Francisco's place
+# includes the Farallon Islands, so its internal point sits in the Pacific, 50 km offshore.
+# Use the civic-center coordinates instead (where the people, and the load, are).
+INTPT_OVERRIDES = {"0667000": (37.7793, -122.4193)}
 WEIGHT_COLUMNS = (
     "ba_code", "point_id", "population", "weight", "census_vintage", "valid_from",
 )  # fmt: skip
@@ -325,12 +329,15 @@ def read_gazetteer(zip_path: Path) -> dict[tuple[str, str], list[Place]]:
     for r in reader:
         if r["NAME"].endswith(" CDP"):
             continue  # population estimates exist only for incorporated places
+        geoid = r["GEOID"].strip()
+        default = (float(r["INTPTLAT"]), float(r["INTPTLONG"].strip()))
+        lat, lon = INTPT_OVERRIDES.get(geoid, default)
         p = Place(
-            geoid=r["GEOID"].strip(),
+            geoid=geoid,
             usps=r["USPS"].strip(),
             name=strip_lsad(r["NAME"].strip()),
-            lat=float(r["INTPTLAT"]),
-            lon=float(r["INTPTLONG"].strip()),
+            lat=lat,
+            lon=lon,
         )
         index.setdefault((p.usps, p.name), []).append(p)
     return index

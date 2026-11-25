@@ -10,6 +10,9 @@
 --   2. Direction: signed pct error (error_mw / demand_mw) on the signed temperature error. In
 --      summer a too-warm forecast should give an over-forecast (positive slope); in winter the
 --      opposite. SLOPE_SIGNED_PER_F is percentage points of load per deg F.
+-- * Temperature error = TEMP_FORECAST_F - TEMP_ERA5_F: GFS day-1 forecast vs ERA5 reanalysis,
+--   both gridded. TEMP_ACTUAL_F (NOAA ISD stations) would add a station-vs-grid offset that is
+--   not a forecast miss and would bias the signed slope.
 -- * REGR_* ignore pairs with a null on either side, and the WHERE clause drops such hours anyway,
 --   so N_HOURS is exactly the regression sample.
 -- * RANK_R2 orders the BAs whose misses are most weather-driven.
@@ -19,7 +22,7 @@ WITH base AS (
         COALESCE(cur.BA_NAME, f.BA_CODE) AS BA_NAME,
         f.ABS_PCT_ERROR,
         f.ERROR_MW / NULLIF(f.DEMAND_MW, 0) AS SIGNED_PCT_ERROR,
-        f.TEMP_FORECAST_F - f.TEMP_ACTUAL_F AS TEMP_ERR_F
+        f.TEMP_FORECAST_F - f.TEMP_ERA5_F AS TEMP_ERR_F
     FROM GRIDWATCH.DW.FACT_BA_HOUR f
     LEFT JOIN GRIDWATCH.DW.DIM_BA cur
         ON cur.BA_CODE = f.BA_CODE AND cur.IS_CURRENT AND cur.BA_SK > 0
@@ -27,7 +30,7 @@ WITH base AS (
     WHERE d.DATE BETWEEN TO_DATE(:start_date) AND TO_DATE(:end_date)
       AND f.ABS_PCT_ERROR IS NOT NULL
       AND f.TEMP_FORECAST_F IS NOT NULL
-      AND f.TEMP_ACTUAL_F IS NOT NULL
+      AND f.TEMP_ERA5_F IS NOT NULL
       AND NOT COALESCE(f.IS_OUTLIER, FALSE)
       AND NOT COALESCE(f.DQ_SUSPECT, FALSE)
       AND NOT COALESCE(cur.IS_REGION, FALSE)
