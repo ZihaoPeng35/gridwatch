@@ -9,7 +9,8 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
 - `README.md`: the architecture diagram and the re-deploy order.
 - `docs/interfaces.md`: the contracts. Every table and column name you will query is there.
 - `docs/plan.md`: scope decisions. Data is scoped for the demo, not complete: EIA from 2015,
-  NYISO nodal prices from 2024, weather from 2023-07.
+  NYISO nodal prices from 2024, station temperatures (NOAA ISD) from 2015, forecast and ERA5
+  temperatures from 2023-07.
 - `docs/evidence/`: numbers already measured (stream behaviour, reconciliation, Cloud SQL SCD2).
 
 ## Access
@@ -33,6 +34,10 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
 
 - **Q1:** run the Q1 pages and pick 3 findings, for example which BAs miss most, which seasons and hours, and how zones compare with the NYISO system.
 - **Q2:** use the temperature-error bins and the regression page. This covers 2023-07 onward, where weather data exists.
+  The forecast temperature error is measured against ERA5 (grid vs grid). First look (Nov 26, ~70 % of the
+  weather landed): the load-forecast error barely rises with the temperature-forecast error across all BAs
+  (lift about 1.0 up to 6 °F), but some BAs do show it (AECI, SC, DUK: miss hours carry 20–30 % larger
+  temperature errors). That contrast is the story: re-run once the weather is complete.
 - **Q3:** use the zone-level page for the DA vs RT gap and the cost of miss hours. Node level is optional (2024+).
 - **Q4:** take a screenshot of the live panel during the recording window.
 - **Check:** every number in the deck has an "SQL behind this" query in the app, or a file in `docs/evidence/`.
@@ -46,12 +51,29 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
 
 - **Source:** `docs/evidence/eda/eda.json`, produced by the batch `eda` step.
 - **Deliverable:** 4–6 charts or tables on shape, distributions, missing values, outliers and surprises.
-- **Surprises already found:** LDWP/SPA forecast errors above 300 % (flagged `dq_suspect`), 91 % of look-ahead RT prices revised after first sight, and the DST fall-back hour resolved with 0 duplicate keys.
+- **Surprises already found** (all in `eda.json`):
+  - LDWP/SPA forecast errors above 300 %. Seven BAs (PSEI −36 %, FPC, PSCO, FMPP, SEC, WACM, GVL) carry a persistent bias and are flagged `dq_suspect`.
+  - SEC reports 9,267 hours of non-positive demand.
+  - 91 % of look-ahead RT prices are revised after first sight, vs 0.2 % of prices first seen after the fact.
+  - The DST fall-back day has 25 zone-hours with 0 duplicate keys.
+  - NYISO congestion has the opposite sign: the regression slope is −1.000.
+  - NOAA station vs ERA5 temperature: mean difference −0.02 °F, mean absolute 2.33 °F, correlation 0.984.
+  - EIA NYIS demand vs the sum of NYISO zone loads: median difference 0.32 % over 98,497 hours (`docs/evidence/lake/cross_source.json`).
 
 ### 5. Data model slide and reconciliation story (stage 3 owner)
 
 - **Grain:** show why `FACT_BA_HOUR` is the grain (BA × hour) and how SCD2 works in Cloud SQL and in `DIM_BA` / `BRIDGE_BA_WEATHER`. The evidence is in `docs/evidence/cloudsql/`.
-- **Reconciliation:** show `OPS.RECONCILIATION` (passed vs failed checks) and explain the window-alignment bug it caught.
+- **SCD2 examples from the real data:**
+  - 12 BAs retired between 2015 and 2026, for example OVEC (2018) and WACM / WAUW (2026-04). They keep a closed version; `IS_LATEST` still labels their history.
+  - Three offshore wind price nodes (Empire Wind 1-1/1-2, Sunrise Wind) first appeared on 2026-11-23.
+  - Evidence: `docs/evidence/scd2/price_node_lifecycle.csv`.
+- **Reconciliation:** the latest result is **195/195 checks passed** (`docs/evidence/reconciliation/reconciliation_20261126.*`). Tell the story of the bugs it caught:
+  1. A mid-hour Gold window created 2,282 duplicate keys.
+  2. An RT filter read 5 minutes past the window end and created partial hours.
+  3. Alerts that Gold had cleared stayed in Snowflake, because exports carry only rows that exist.
+  4. A PRIMARY KEY made `LOCAL_HOUR` NOT NULL and rejected the norm's fallback rows.
+
+  Each one now has a fix and a guard. `docs/interfaces.md` ("Exports") explains how revisions are reconciled.
 
 ### 6. Optional
 
