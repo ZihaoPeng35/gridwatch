@@ -24,6 +24,7 @@ import json
 import logging
 import os
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
@@ -39,6 +40,9 @@ log = logging.getLogger("gridwatch.nyiso")
 DEFAULT_DATASETS = ("pal", "realtime_zone", "damlbmp_zone", "isolf")
 SOURCE = "nyiso"
 FAILED = ("error", "header_drift", "publish_error")
+# Stop fetching this many seconds after the start: the Cloud Run task timeout is 240 s
+# (tools/gcp/03_deploy.ps1). A normal execution takes about 90 s, start-up included.
+DEADLINE_S = 200.0
 
 
 @dataclass
@@ -69,6 +73,7 @@ def poll_one(
     sink: landing.Sink,
     session: requests.Session,
     now: datetime,
+    deadline: float | None = None,
 ) -> DatasetRun:
     url = nyiso.build_url(ds, file_date)
     run = DatasetRun(ds.name, file_date.isoformat(), "error", url)
@@ -78,7 +83,9 @@ def poll_one(
     state = json.loads(state_raw) if state_raw else {}
 
     try:
-        res = fetch(url, session=session, if_modified_since=state.get("last_modified"))
+        res = fetch(
+            url, session=session, if_modified_since=state.get("last_modified"), deadline=deadline
+        )
     except FetchError as exc:
         run.error = str(exc)
         return run
@@ -175,15 +182,22 @@ def run_once(
     session: requests.Session | None = None,
     now: datetime | None = None,
     publish: Publish | None = None,
+    deadline_s: float | None = DEADLINE_S,
 ) -> list[DatasetRun]:
+    """Poll every dataset x date. With `deadline_s`, fetches stop retrying (and later files
+    fail fast) that many seconds after the start, so the run ends and logs its results
+    before the Cloud Run task timeout kills it."""
     session = session or requests.Session()
     now = now or utc_now()
+    deadline = None if deadline_s is None else time.monotonic() + deadline_s
     results = []
     for name in dataset_names:
         ds = nyiso.DATASETS[name]
         for file_date in dates_to_poll(now, days_ahead=ds.days_ahead):
             try:
-                run = poll_one(ds, file_date, sink=sink, session=session, now=now)
+                run = poll_one(
+                    ds, file_date, sink=sink, session=session, now=now, deadline=deadline
+                )
             except Exception as exc:  # isolate: one bad dataset must not stop the rest
                 log.exception("unexpected failure for %s %s", name, file_date)
                 url = nyiso.build_url(ds, file_date)
@@ -228,6 +242,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--datasets", default=env("GRIDWATCH_DATASETS", ",".join(DEFAULT_DATASETS)))
     parser.add_argument("--sink", default=env("GRIDWATCH_SINK", "local:data/landing"))
     parser.add_argument("--publish", default=env("GRIDWATCH_TOPIC"), help="Pub/Sub topic path")
+    parser.add_argument(
+        "--deadline-seconds", type=float, default=float(env("NYISO_DEADLINE_SECONDS", DEADLINE_S))
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 
@@ -236,7 +253,12 @@ def main(argv: list[str] | None = None) -> int:
     if unknown:
         parser.error(f"unknown datasets {unknown}; known: {sorted(nyiso.DATASETS)}")
 
-    results = run_once(names, sink=make_sink(args.sink), publish=make_publisher(args.publish))
+    results = run_once(
+        names,
+        sink=make_sink(args.sink),
+        publish=make_publisher(args.publish),
+        deadline_s=args.deadline_seconds,
+    )
     for r in results:
         # One JSON object per line: Cloud Logging parses these as structured logs
         # (jsonPayload), and `severity` sets the log level shown in the console.

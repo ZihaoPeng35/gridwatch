@@ -7,6 +7,9 @@ Why this shape:
 - 404 is not an error for us: a daily file for a date that has not started yet simply
   does not exist. It is returned as a status, never retried.
 - If-Modified-Since lets an unchanged file come back as a tiny 304 instead of 14 MB.
+- An optional deadline bounds the whole call, retries included. Without it, 5 attempts x a
+  60 s read timeout can outlast the Cloud Run task timeout: the platform then kills the task
+  mid-retry, the run's summary is never logged, and the task is retried for nothing.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ log = logging.getLogger(__name__)
 USER_AGENT = "GridWatch/0.1 (academic research project; ADSP 31011)"
 RETRY_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
 RETRY_EXCEPTIONS = (requests.ConnectionError, requests.Timeout)
+MIN_READ_S = 5.0  # an attempt with less read time than this left before the deadline is skipped
 
 
 class FetchError(RuntimeError):
@@ -81,9 +85,15 @@ def fetch(
     sleep: Callable[[float], None] = time.sleep,
     rng: Callable[[], float] = random.random,
     display_url: str | None = None,
+    deadline: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> FetchResult:
     """GET with retries. Pass `display_url` when `url` carries a secret (API key): only the
-    display form ever reaches logs, errors and the returned result."""
+    display form ever reaches logs, errors and the returned result.
+
+    `deadline` is a `clock()` value. No attempt starts with less than connect + MIN_READ_S
+    left, the read timeout of an attempt is cut to the time left, and no backoff sleep runs
+    past it; then FetchError says "deadline reached"."""
     session = session or requests.Session()
     shown = display_url or url
     headers = {"User-Agent": USER_AGENT}
@@ -91,9 +101,20 @@ def fetch(
         headers["If-Modified-Since"] = if_modified_since
 
     last_problem = "no attempt made"
+
+    def out_of_time(extra: float = 0.0) -> bool:
+        return deadline is not None and clock() + extra + timeout[0] + MIN_READ_S > deadline
+
     for attempt in range(1, max_attempts + 1):
+        attempt_timeout = timeout
+        if deadline is not None:
+            if out_of_time():
+                raise FetchError(
+                    f"GET {shown}: deadline reached after {attempt - 1} attempts: {last_problem}"
+                )
+            attempt_timeout = (timeout[0], min(timeout[1], deadline - clock() - timeout[0]))
         try:
-            resp = session.get(url, headers=headers, timeout=timeout)
+            resp = session.get(url, headers=headers, timeout=attempt_timeout)
         except RETRY_EXCEPTIONS as exc:
             last_problem = f"{type(exc).__name__}: {exc}".replace(url, shown)
             delay = backoff_delay(attempt, base=base_delay, cap=max_delay, rng=rng)
@@ -117,6 +138,10 @@ def fetch(
             )
 
         if attempt < max_attempts:
+            if out_of_time(delay):
+                raise FetchError(
+                    f"GET {shown}: deadline reached after {attempt} attempts: {last_problem}"
+                )
             log.warning(
                 "retrying %s after %s (attempt %d/%d, sleep %.1fs)",
                 shown,

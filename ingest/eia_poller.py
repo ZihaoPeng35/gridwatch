@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import sys
+import time
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
@@ -27,6 +28,9 @@ from ingest.timeutil import iso_z, utc_now
 log = logging.getLogger("gridwatch.eia")
 SOURCE, DATASET = "eia", "region_data"
 MAX_PAGES = 20
+# Stop fetching this many seconds after the start: the Cloud Run task timeout is 300 s
+# (tools/gcp/04_deploy_eia.ps1) and landing + publishing need a few seconds after the last page.
+DEADLINE_S = 240.0
 
 
 @dataclass
@@ -58,9 +62,13 @@ def run_once(
     session: requests.Session | None = None,
     now: datetime | None = None,
     publish=None,
+    deadline_s: float | None = DEADLINE_S,
+    clock=time.monotonic,
+    sleep=time.sleep,
 ) -> EiaRun:
     session = session or requests.Session()
     now = now or utc_now()
+    deadline = None if deadline_s is None else clock() + deadline_s
     start, end = eia.window(now, lookback_hours)
     run = EiaRun("error", start, end)
 
@@ -70,7 +78,10 @@ def run_once(
     try:
         while run.pages < MAX_PAGES:
             url, shown = eia.build_url(api_key=api_key, start=start, end=end, offset=offset)
-            res = fetch(url, session=session, display_url=shown)
+            res = fetch(
+                url, session=session, display_url=shown, deadline=deadline, clock=clock,
+                sleep=sleep,
+            )  # fmt: skip
             if res.status != "ok" or res.content is None:
                 raise FetchError(f"{shown} -> {res.status}")
             body = res.content.replace(api_key.encode(), b"REDACTED")  # never land the key
@@ -157,6 +168,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sink", default=env("GRIDWATCH_SINK", "local:data/landing"))
     parser.add_argument("--publish", default=env("GRIDWATCH_EIA_TOPIC"), help="Pub/Sub topic path")
     parser.add_argument("--lookback-hours", type=int, default=int(env("EIA_LOOKBACK_HOURS", "48")))
+    parser.add_argument(
+        "--deadline-seconds", type=float, default=float(env("EIA_DEADLINE_SECONDS", DEADLINE_S))
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 
@@ -171,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         api_key=api_key,
         sink=make_sink(args.sink),
         lookback_hours=args.lookback_hours,
+        deadline_s=args.deadline_seconds,
         publish=(lambda e: publisher(e)) if publisher else None,
     )
     severity = "INFO" if run.status in ("landed", "unchanged") else "ERROR"

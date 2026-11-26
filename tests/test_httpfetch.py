@@ -109,3 +109,58 @@ def test_parse_retry_after_http_date():
 def test_backoff_delay_is_capped():
     assert backoff_delay(10, base=1.0, cap=60.0, rng=lambda: 1.0) == 60.0
     assert backoff_delay(1, base=1.0, cap=60.0, rng=lambda: 0.5) == 0.5
+
+
+class FakeClock:
+    """Monotonic clock that advances by the read timeout on every timed-out request."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+class SlowSession:
+    """Every request hangs until its read timeout, then raises (an upstream outage)."""
+
+    def __init__(self, clock):
+        self.clock, self.timeouts = clock, []
+
+    def get(self, url, **kwargs):
+        connect, read = kwargs["timeout"]
+        self.timeouts.append(read)
+        self.clock.now += read
+        raise requests.ReadTimeout("Read timed out.")
+
+
+def test_deadline_bounds_retries_and_cuts_the_last_read_timeout():
+    clock = FakeClock()
+    s = SlowSession(clock)
+    sleeps = []
+
+    def sleep(d):
+        sleeps.append(d)
+        clock.now += d
+
+    with pytest.raises(FetchError, match="deadline reached after 2 attempts"):
+        fetch("http://x/y", session=s, sleep=sleep, rng=lambda: 1.0, deadline=100.0, clock=clock)
+    # 60 s, sleep 1 s, then only 39 s were left (100 - 61), so the read timeout was cut to
+    # 34 s (minus the 5 s connect timeout); after it no attempt fits.
+    assert s.timeouts == [60.0, 34.0]
+    assert clock.now <= 100.0
+
+
+def test_no_attempt_starts_without_enough_time_left():
+    clock = FakeClock()
+    clock.now = 95.0
+    s = SlowSession(clock)
+    with pytest.raises(FetchError, match="deadline reached after 0 attempts"):
+        fetch("http://x/y", session=s, sleep=lambda d: None, deadline=100.0, clock=clock)
+    assert s.timeouts == []
+
+
+def test_deadline_does_not_change_a_fast_success():
+    s = FakeSession([FakeResponse(503), FakeResponse(200, b"ok")])
+    res, sleeps = _fetch(s, deadline=1e9, clock=lambda: 0.0)
+    assert res.status == "ok" and res.attempts == 2 and sleeps == [1.0]

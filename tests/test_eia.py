@@ -112,3 +112,25 @@ def test_schema_drift_is_reported():
 
     run = run_once(api_key=KEY, sink=landing.LocalSink("unused"), session=Broken(), now=NOW)
     assert run.status == "schema_drift" and KEY not in (run.error or "")
+
+
+def test_upstream_outage_ends_inside_the_deadline_with_an_error(tmp_path):
+    """EIA outage of Nov 26, 2026: every request timed out after 60 s and the Cloud Run task was
+    killed at 300 s. With the deadline the run gives up in time and reports the error."""
+    import requests
+
+    clock = {"t": 0.0}
+
+    class Hanging:
+        def get(self, url, headers=None, timeout=None):
+            clock["t"] += timeout[1]
+            raise requests.ReadTimeout("Read timed out.")
+
+    run = run_once(
+        api_key=KEY, sink=landing.LocalSink(tmp_path), session=Hanging(), now=NOW,
+        deadline_s=240.0, clock=lambda: clock["t"], sleep=lambda s: clock.update(t=clock["t"] + s),
+    )  # fmt: skip
+    assert run.status == "error" and "deadline reached" in run.error
+    assert KEY not in run.error
+    assert clock["t"] <= 240.0
+    assert not list(tmp_path.rglob("*.gz"))  # nothing landed, so nothing half-written
