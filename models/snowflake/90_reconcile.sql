@@ -17,6 +17,8 @@
 --   dw_range_rows / dw_range_sum(main)   DW rows and SUM(main measure) whose event column lies
 --                    in [min_key, max_key] = manifest rows / sums. Exact when the run exports the
 --                    full key range (snapshot); an incremental run makes it differ by design.
+--                    A key a later run revised counts at this run's staged value, and
+--   dw_range_revised_later  shows how many keys that is and that each DW version is newer.
 -- Global checks (OPS.V_INTEGRITY_CHECKS): duplicate natural keys, unknown SKs, EIA regional totals
 -- in FACT_BA_HOUR (double counting), DATE_KEY / HOUR_KEY vs Gold local time, orphan DATE_KEYs,
 -- SCD2 overlaps and multiple current versions, reference rows vs dims, bridge weights sum to 1.
@@ -186,8 +188,11 @@ DECLARE
   v_sql VARCHAR;
 BEGIN
   IF (P_KIND = 'ts') THEN
+    -- millisecond precision: TO_VARCHAR of a TIMESTAMP uses the session output format (FF3),
+    -- while manifests carry Spark's microseconds
     v_diff := 'DATEDIFF(second, GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR(s)), GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR(w)))';
-    v_pass := 'EQUAL_NULL(GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR(s)), GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR(w)))';
+    v_pass := 'EQUAL_NULL(DATE_TRUNC(millisecond, GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR(s))),'
+           || ' DATE_TRUNC(millisecond, GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR(w))))';
   ELSE
     v_diff := 'TO_DOUBLE(w) - TO_DOUBLE(s)';
     v_pass := 'IFF(TO_DOUBLE(s) IS NULL AND TO_DOUBLE(w) IS NULL, TRUE, COALESCE(ABS(TO_DOUBLE(w) - TO_DOUBLE(s)) <= GREATEST(1e-6, 1e-9 * ABS(TO_DOUBLE(s))), FALSE))';
@@ -234,6 +239,7 @@ DECLARE
   v_agg_d VARCHAR;
   v_src VARCHAR;
   v_wh VARCHAR;
+  v_range VARCHAR;
   v_n NUMBER DEFAULT 0;
   v_failed NUMBER DEFAULT 0;
 BEGIN
@@ -322,12 +328,22 @@ BEGIN
     CALL GRIDWATCH.OPS.ADD_CHECK(:v_check_id, :P_RUN_ID, :v_table, :v_table || '.dw_range_rows', :v_src, :v_wh,
                                  'num', 'DW rows with ' || :v_event || ' in [min_key, max_key] vs manifest rows (exact for full-range exports)');
 
+    -- DW rows in the run's key range; a key a later run revised is valued as this run staged it
+    v_range := ' FROM ' || v_dw || ' d CROSS JOIN (SELECT GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR(' || v_min
+            || ')) AS LO, GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR(' || v_max || ')) AS HI' || v_man || ') r'
+            || ' LEFT JOIN ' || v_run_keys || ' s ON ' || v_on
+            || ' WHERE d.' || v_event || ' BETWEEN r.LO AND r.HI';
     v_src := '(SELECT TO_DOUBLE(GET(m.SUMS, ''' || LOWER(v_main) || '''))' || v_man || ')';
-    v_wh := '(SELECT SUM(d.' || v_main || ') FROM ' || v_dw || ' d, (SELECT GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR('
-         || v_min || ')) AS LO, GRIDWATCH.OPS.UTC_NTZ(TO_VARCHAR(' || v_max || ')) AS HI' || v_man || ') r'
-         || ' WHERE d.' || v_event || ' BETWEEN r.LO AND r.HI)';
+    v_wh := '(SELECT SUM(IFF(d.RUN_ID = ' || v_run || ', d.' || v_main || ', s.' || v_main || '))' || v_range || ')';
     CALL GRIDWATCH.OPS.ADD_CHECK(:v_check_id, :P_RUN_ID, :v_table, :v_table || '.dw_range_sum(' || :v_main || ')',
-                                 :v_src, :v_wh, 'num', 'DW SUM over the manifest key range vs manifest sums (exact for full-range exports)');
+                                 :v_src, :v_wh, 'num', 'DW SUM over the manifest key range vs manifest sums; keys a later run revised count at this run''s value (exact for full-range exports)');
+
+    -- those revised keys: the MERGE invariant is that the DW version is never older than ours
+    v_src := '(SELECT COUNT(s.' || v_version || ')' || v_range || ' AND d.RUN_ID <> ' || v_run || ')';
+    v_wh := '(SELECT COALESCE(COUNT_IF(d.' || v_version || ' >= s.' || v_version || '), 0)' || v_range
+         || ' AND d.RUN_ID <> ' || v_run || ')';
+    CALL GRIDWATCH.OPS.ADD_CHECK(:v_check_id, :P_RUN_ID, :v_table, :v_table || '.dw_range_revised_later',
+                                 :v_src, :v_wh, 'num', 'keys of the run now held by another run vs those whose DW version is newer or equal (latest version wins)');
   END FOR;
 
   -- ---------------------------------------------------------------- per manifest sum column

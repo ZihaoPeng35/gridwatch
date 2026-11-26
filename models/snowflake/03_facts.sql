@@ -292,7 +292,7 @@ CREATE TABLE IF NOT EXISTS GRIDWATCH.OPS.LOAD_LOG (
   ROWS_MERGED NUMBER        COMMENT 'rows of the file inserted or changed in DW',
   LOADED_AT   TIMESTAMP_NTZ NOT NULL,
   LOAD_ID     VARCHAR,
-  STATUS      VARCHAR       COMMENT 'MERGED | ERROR',
+  STATUS      VARCHAR       COMMENT 'MERGED | CLEARED (live alerts deleted) | ERROR',
   MESSAGE     VARCHAR
 ) COMMENT = 'One row per file merged (plus one per failed load)';
 

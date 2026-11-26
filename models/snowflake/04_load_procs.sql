@@ -861,6 +861,7 @@ AS
 $$
 DECLARE
   v_n NUMBER DEFAULT 0;
+  v_cleared NUMBER DEFAULT 0;
 BEGIN
   BEGIN TRANSACTION;
   MERGE INTO GRIDWATCH.DW.FACT_LIVE_ALERT t
@@ -902,6 +903,29 @@ BEGIN
     ON f.ENTITY_TYPE = s.ENTITY_TYPE AND f.ENTITY = s.ENTITY AND f.HOUR_START_UTC = s.HOUR_START_UTC
   WHERE s.MERGE_ID = :P_LOAD_ID AND s.MERGED_AT IS NULL
   GROUP BY s.RUN_ID, s.FILE_NAME;
+
+  -- Deletes: Gold's MERGE drops an alert that a revision (new data or a new norm) cleared, and
+  -- exports only rows that exist. Every stream run re-stamps UPDATED_UTC on each alert still
+  -- valid in its window, so inside the newest run's key range a DW alert with an older version
+  -- is one Gold has cleared.
+  DELETE FROM GRIDWATCH.DW.FACT_LIVE_ALERT t
+  USING (
+    SELECT RUN_ID, MIN(HOUR_START_UTC) AS LO, MAX(HOUR_START_UTC) AS HI, MIN(UPDATED_UTC) AS VER
+    FROM GRIDWATCH.STAGE.LIVE_ALERTS
+    WHERE MERGE_ID = :P_LOAD_ID AND MERGED_AT IS NULL
+    GROUP BY RUN_ID
+    QUALIFY ROW_NUMBER() OVER (ORDER BY VER DESC, RUN_ID DESC) = 1
+  ) r
+  WHERE t.HOUR_START_UTC BETWEEN r.LO AND r.HI AND t.UPDATED_UTC < r.VER;
+  v_cleared := SQLROWCOUNT;
+
+  INSERT INTO GRIDWATCH.OPS.LOAD_LOG (TABLE_NAME, RUN_ID, ROWS_LOADED, ROWS_MERGED, LOADED_AT,
+                                      LOAD_ID, STATUS, MESSAGE)
+  SELECT 'live_alerts', MAX(RUN_ID), 0, :v_cleared, SYSDATE(), :P_LOAD_ID, 'CLEARED',
+         'alerts Gold cleared after a revision, deleted inside the newest run''s key range'
+  FROM GRIDWATCH.STAGE.LIVE_ALERTS
+  WHERE MERGE_ID = :P_LOAD_ID AND MERGED_AT IS NULL
+  HAVING :v_cleared > 0;
 
   UPDATE GRIDWATCH.STAGE.LIVE_ALERTS SET MERGED_AT = SYSDATE()
   WHERE MERGE_ID = :P_LOAD_ID AND MERGED_AT IS NULL;
