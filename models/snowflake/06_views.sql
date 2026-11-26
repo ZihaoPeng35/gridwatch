@@ -65,6 +65,8 @@ LEFT JOIN GRIDWATCH.DW.DIM_DATE d ON d.DATE_KEY = f.DATE_KEY;
 -- panel still shows the last live window after the streams are stopped for the recording.
 -- NORM_P90: BA x month x local hour x regime, falling back to the (BA, month, regime) row
 -- (LOCAL_HOUR NULL). IS_ALERT comes from Gold (FACT_LIVE_ALERT), which is authoritative.
+-- SEVERITY: a flagged hour is an 'alert' at RATIO >= 1.5, else 'elevated' (app/queries.py
+-- ALERT_RATIO; views take no binds, so the number is repeated here and a test checks it).
 CREATE OR REPLACE VIEW GRIDWATCH.DW.V_LIVE_PANEL
 COMMENT = 'Last 48 h (of data) per BA and NYISO zone: actual vs day-ahead forecast, norm, alert.'
 AS
@@ -111,19 +113,22 @@ SELECT u.ENTITY_TYPE, u.ENTITY, u.ENTITY_NAME, u.HOUR_START_UTC, u.LOCAL_DATE, u
        u.REGIME_KEY, r.LABEL AS REGIME_LABEL, u.IS_OUTLIER, u.DQ_SUSPECT,
        u.NORM_P50, COALESCE(a.NORM_P90, u.NORM_P90) AS NORM_P90,
        COALESCE(a.RATIO, u.ABS_PCT_ERROR / NULLIF(u.NORM_P90, 0)) AS RATIO,
-       (a.HOUR_START_UTC IS NOT NULL) AS IS_ALERT, a.FIRST_ALERTED_UTC,
-       u.UPDATED_UTC
+       (a.HOUR_START_UTC IS NOT NULL) AS IS_ALERT,
+       CASE WHEN a.HOUR_START_UTC IS NULL THEN NULL WHEN a.RATIO >= 1.5 THEN 'alert'
+            ELSE 'elevated' END AS SEVERITY,
+       a.FIRST_ALERTED_UTC, u.UPDATED_UTC
 FROM (SELECT * FROM ba UNION ALL SELECT * FROM zone) u
 LEFT JOIN GRIDWATCH.DW.FACT_LIVE_ALERT a
   ON a.ENTITY_TYPE = u.ENTITY_TYPE AND a.ENTITY = u.ENTITY AND a.HOUR_START_UTC = u.HOUR_START_UTC
 LEFT JOIN GRIDWATCH.DW.DIM_TEMP_REGIME r ON r.REGIME_KEY = u.REGIME_KEY;
 
 CREATE OR REPLACE VIEW GRIDWATCH.DW.V_ALERTS
-COMMENT = 'Every live alert with entity name and regime label.'
+COMMENT = 'Every flagged live hour with its severity (alert: RATIO >= 1.5, else elevated), entity name and regime label.'
 AS
 SELECT a.ENTITY_TYPE, a.ENTITY,
        COALESCE(b.BA_NAME, a.ENTITY) AS ENTITY_NAME,
-       a.HOUR_START_UTC, a.ABS_PCT_ERROR, a.NORM_P90, a.RATIO, a.TEMP_ACTUAL_F,
+       a.HOUR_START_UTC, a.ABS_PCT_ERROR, a.NORM_P90, a.RATIO,
+       CASE WHEN a.RATIO >= 1.5 THEN 'alert' ELSE 'elevated' END AS SEVERITY, a.TEMP_ACTUAL_F,
        a.REGIME_KEY, r.LABEL AS REGIME_LABEL, a.FIRST_ALERTED_UTC, a.UPDATED_UTC
 FROM GRIDWATCH.DW.FACT_LIVE_ALERT a
 LEFT JOIN GRIDWATCH.DW.DIM_BA b

@@ -23,6 +23,11 @@ SQL_DIR = Path(__file__).resolve().parent / "sql"
 FULL_START = "2015-07-01"  # first EIA-930 bulk file (2015 Jul_Dec)
 FULL_END = "2026-12-31"
 WEATHER_START = "2021-01-01"  # archived weather forecasts (Open-Meteo) start in 2021
+# Q4 severity. The stream flags every hour whose abs % error exceeds its p90 norm: "elevated".
+# At ALERT_RATIO x the norm or more it is an "alert". About 1 in 6 live BA-hours beat the p90
+# norm (Nov 2026), too many to call alerts; at 1.5x it is about 1 in 13. models/snowflake/
+# 06_views.sql repeats the number (views take no binds); tests check they agree.
+ALERT_RATIO = 1.5
 
 
 @dataclass(frozen=True)
@@ -111,11 +116,23 @@ _Q = [
         "q4_live",
         "q4_live.sql",
         "Last hours: actual vs forecast vs norm",
-        {"hours": 48, "entity_type": None},
+        {"hours": 48, "entity_type": None, "alert_ratio": ALERT_RATIO},
         ttl=120,
     ),
-    Query("q4_alerts", "q4_alerts.sql", "Live alerts", {"hours": 48}, ttl=120),
-    Query("overview_kpis", "overview_kpis.sql", "Headline numbers", ttl=300),
+    Query(
+        "q4_alerts",
+        "q4_alerts.sql",
+        "Live alerts and elevated hours",
+        {"hours": 48, "alert_ratio": ALERT_RATIO},
+        ttl=120,
+    ),
+    Query(
+        "overview_kpis",
+        "overview_kpis.sql",
+        "Headline numbers",
+        {"alert_ratio": ALERT_RATIO},
+        ttl=300,
+    ),  # fmt: skip
     Query("overview_by_year", "overview_by_year.sql", "Error by year"),
     Query("list_bas", "list_bas.sql", "Balancing authorities"),
     Query("ba_profile", "ba_profile.sql", "One BA by season", {"ba_code": "NYIS"}),

@@ -39,7 +39,11 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
   (lift about 1.0 up to 6 °F), but some BAs do show it (AECI, SC, DUK: miss hours carry 20–30 % larger
   temperature errors). That contrast is the story: re-run once the weather is complete.
 - **Q3:** use the zone-level page for the DA vs RT gap and the cost of miss hours. Node level is optional (2024+).
-- **Q4:** take a screenshot of the live panel during the recording window.
+- **Q4:** take a screenshot of the live panel during the recording window. It has two tiers:
+  - **Elevated:** above the p90 norm for the same month, hour and temperature regime. About 1 in 6 BA-hours.
+  - **Alert:** 1.5× the norm or more. About 1 in 13 BA-hours.
+
+  The threshold is `ALERT_RATIO` in `app/queries.py`.
 - **Check:** every number in the deck has an "SQL behind this" query in the app, or a file in `docs/evidence/`.
 
 ### 3. Streamlit polish (stage 4 owner)

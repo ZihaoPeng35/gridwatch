@@ -227,21 +227,30 @@ def live_alerts(hours: int = 48, db=None) -> dict:
     h = _int(hours, "hours", 1, 24 * 14, default=48)
     df = d.query("q4_alerts", hours=h)
     notes = [
-        "An alert = an hour whose abs % error exceeded that BA's or zone's p90 norm for the same "
-        "month, local hour and temperature regime. RATIO = error / norm.",
+        "Each row is a flagged hour: its abs % error exceeded that BA's or zone's p90 norm for the "
+        "same month, local hour and temperature regime. RATIO = error / norm.",
+        f"SEVERITY: 'alert' when RATIO >= {queries.ALERT_RATIO}, else 'elevated' (above the norm "
+        "but less clearly). Lead with the alerts.",
         "The window ends at the newest alert in the warehouse, not the wall clock (the live "
         "stream may be shut down after the recorded demo).",
     ]
     summary = []
     if len(df):
-        g = df.groupby(["ENTITY_TYPE", "ENTITY"]).agg(
-            N_ALERTS=("RATIO", "size"), MAX_RATIO=("RATIO", "max")
+        sev = df["SEVERITY"]
+        g = (
+            df.assign(IS_ALERT=sev == "alert", IS_ELEVATED=sev == "elevated")
+            .groupby(["ENTITY_TYPE", "ENTITY"])
+            .agg(
+                N_ALERTS=("IS_ALERT", "sum"),
+                N_ELEVATED=("IS_ELEVATED", "sum"),
+                MAX_RATIO=("RATIO", "max"),
+            )
         )
-        g = g.reset_index().sort_values("N_ALERTS", ascending=False)
+        g = g.reset_index().sort_values(["N_ALERTS", "MAX_RATIO"], ascending=False)
         summary = [{k: _jsonable(v) for k, v in r.items()} for r in g.to_dict("records")]
     else:
-        notes.append("No alerts in the window.")
-    out = _result("live_alerts", {"hours": h}, df, "one alerted entity-hour", notes, max_rows=200)
+        notes.append("No flagged hours in the window.")
+    out = _result("live_alerts", {"hours": h}, df, "one flagged entity-hour", notes, max_rows=200)
     out["by_entity"] = summary
     return out
 

@@ -194,7 +194,7 @@ def test_connector_backend_sends_pyformat_binds_and_converts_decimals():
     assert "%(season)s" in sql and ":season" not in sql.split("WITH", 1)[1]
     assert binds["season"] == "summer" and binds["min_hours"] == 500
     assert df["B"].dtype == float
-    cdb.query("overview_kpis")  # no binds: plain execute, no %% escaping
+    cdb.query("overview_by_year")  # no binds: plain execute, no %% escaping
     assert conn.log[-1][1] is None
 
 
@@ -418,3 +418,12 @@ def test_streamlit_app_runs_every_page_in_demo_mode(monkeypatch, demo):
         assert not at.exception and not at.error
     finally:
         dbmod.set_db(None)
+
+
+def test_alert_tier_is_one_number_across_app_and_views():
+    # views take no binds, so 06_views.sql repeats queries.ALERT_RATIO
+    views = (ROOT / "models" / "snowflake" / "06_views.sql").read_text(encoding="ascii")
+    assert views.count(f"a.RATIO >= {queries.ALERT_RATIO} THEN 'alert'") == 2
+    for name in ("q4_live", "q4_alerts", "overview_kpis"):
+        assert queries.QUERIES[name].defaults["alert_ratio"] == queries.ALERT_RATIO
+        assert ":alert_ratio" in queries.sql_text(name)

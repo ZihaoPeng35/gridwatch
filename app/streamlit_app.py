@@ -175,7 +175,12 @@ def page_overview() -> None:
         med = r["MEDIAN_APE"]
         c[2].metric("Median abs % error", "n/a" if pd.isna(med) else f"{med * 100:.2f} %")
         c[3].metric("dq_suspect BAs (excluded)", f"{int(r['N_DQ_SUSPECT_BAS'] or 0)}")
-        c[4].metric("Alerts, last 24 h", f"{int(r['ALERTS_LAST_24H'] or 0)}")
+        c[4].metric(
+            "Alerts, last 24 h",
+            f"{int(r['ALERTS_LAST_24H'] or 0)}",
+            help=f"Hours at {queries.ALERT_RATIO}x their p90 error norm or more. "
+            f"{int(r['ELEVATED_LAST_24H'] or 0)} more were elevated (above the norm, below that).",
+        )
         st.caption(
             f"Data {fmt_ts(r['FIRST_HOUR_UTC'])} to {fmt_ts(r['LAST_HOUR_UTC'])}. "
             f"Last stream batch {fmt_ts(r['LAST_BATCH_UTC'])}"
@@ -578,31 +583,46 @@ def _live_body(hours: int, entity_type: str | None) -> None:
     last = live["LAST_ACTUAL_UTC"].iloc[0]
     now = pd.Timestamp.now(tz="UTC").tz_localize(None)
     age_h = (now - pd.Timestamp(last)).total_seconds() / 3600 if pd.notna(last) else None
-    c = st.columns(4)
+    sev = live["SEVERITY"]
+    c = st.columns(5)
     c[0].metric("Newest actual", fmt_ts(last))
     c[1].metric("Data age", "n/a" if age_h is None else f"{age_h:.1f} h")
-    c[2].metric("Alerts in window", f"{int(live['IS_ALERT'].sum())}")
-    over = live[live["IS_OVER_NORM"]]
-    c[3].metric("Entities over norm", f"{over['ENTITY'].nunique()}")
+    c[2].metric(
+        "Alerts", f"{int((sev == 'alert').sum())}",
+        help=f"Hours at {queries.ALERT_RATIO}x their p90 error norm or more",
+    )  # fmt: skip
+    c[3].metric(
+        "Elevated", f"{int((sev == 'elevated').sum())}",
+        help="Hours above their p90 error norm, below the alert level",
+    )  # fmt: skip
+    c[4].metric("Entities alerting", f"{live.loc[sev == 'alert', 'ENTITY'].nunique()}")
     if age_h is not None and age_h > 6:
         st.info("The stream is not running right now; this is the last live window recorded.")
 
     st.subheader("Alerts")
+    with_elevated = st.checkbox("Include elevated hours", value=False, key="q4_elevated")
     if alerts is not None and not alerts.empty:
-        show_table(as_pct(alerts, ["ABS_PCT_ERROR", "NORM_P90"]))
+        a = alerts if with_elevated else alerts[alerts["SEVERITY"] == "alert"]
+        a = a.assign(_TIER=(a["SEVERITY"] != "alert").astype(int))
+        a = a.sort_values(["_TIER", "HOUR_START_UTC", "RATIO"], ascending=[True, False, False])
+        cols = ["SEVERITY"] + [x for x in a.columns if x not in ("SEVERITY", "_TIER")]
+        if a.empty:
+            st.write("No alerts in the window (only elevated hours).")
+        else:
+            show_table(as_pct(a[cols], ["ABS_PCT_ERROR", "NORM_P90"]))
     else:
         st.write("No alerts in the window.")
 
-    st.subheader("Actual vs day-ahead forecast (red = alert)")
+    st.subheader("Actual vs day-ahead forecast (red = alert, orange = elevated)")
     d = live.copy()
     d["HOUR_START_UTC"] = pd.to_datetime(d["HOUR_START_UTC"])
     long = d.melt(
-        id_vars=["ENTITY", "HOUR_START_UTC", "IS_ALERT", "RATIO"],
+        id_vars=["ENTITY", "HOUR_START_UTC", "SEVERITY", "RATIO"],
         value_vars=["ACTUAL_MW", "FORECAST_MW"],
         var_name="SERIES",
         value_name="MW",
     ).dropna(subset=["MW"])
-    long["ALERT_PT"] = long["IS_ALERT"].astype(bool) & (long["SERIES"] == "ACTUAL_MW")
+    long["PT"] = long["SEVERITY"].where(long["SERIES"] == "ACTUAL_MW")
     base = alt.Chart(long).encode(
         x=alt.X("HOUR_START_UTC:T", title=None, axis=alt.Axis(format="%d %Hh", labelAngle=0)),
         y=alt.Y("MW:Q", title=None, scale=alt.Scale(zero=False)),
@@ -610,13 +630,19 @@ def _live_body(hours: int, entity_type: str | None) -> None:
     lines = base.mark_line(strokeWidth=1.5).encode(
         color=alt.Color("SERIES:N", title="", scale=alt.Scale(range=["#1f77b4", "#aaaaaa"]))
     )
-    pts = (
-        base.transform_filter(alt.datum.ALERT_PT)
-        .mark_point(color="red", filled=True, size=40)
-        .encode(tooltip=["ENTITY", "HOUR_START_UTC", "MW", "RATIO"])
+    tip = ["ENTITY", "HOUR_START_UTC", "MW", "RATIO", "SEVERITY"]
+    elevated = (
+        base.transform_filter(alt.datum.PT == "elevated")
+        .mark_point(color="#ff9f1c", filled=True, size=25)
+        .encode(tooltip=tip)
+    )
+    alerted = (
+        base.transform_filter(alt.datum.PT == "alert")
+        .mark_point(color="#d62728", filled=True, size=45)
+        .encode(tooltip=tip)
     )
     grid = (
-        alt.layer(lines, pts, data=long)
+        alt.layer(lines, elevated, alerted, data=long)
         .properties(width=220, height=90)
         .facet(facet=alt.Facet("ENTITY:N", title=None), columns=4)
         .resolve_scale(y="independent")
@@ -630,8 +656,9 @@ def _live_body(hours: int, entity_type: str | None) -> None:
 def page_q4() -> None:
     st.title("Q4 Live panel")
     st.caption(
-        "Real-time load vs the day-ahead forecast. An hour alerts when its abs % error exceeds "
-        "that BA's or zone's p90 norm for the same month, local hour and temperature regime. "
+        "Real-time load vs the day-ahead forecast. An hour is **elevated** when its abs % error "
+        "exceeds that BA's or zone's p90 norm for the same month, local hour and temperature "
+        f"regime, and an **alert** at {queries.ALERT_RATIO}x the norm or more. "
         "Refreshes every 5 minutes while open (the stream lands new data every ~5 minutes)."
     )
     c1, c2 = st.columns(2)

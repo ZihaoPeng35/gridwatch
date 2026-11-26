@@ -327,6 +327,15 @@ def _live_window(ba: pd.DataFrame, zone: pd.DataFrame, hours: int):
     return last, last - pd.Timedelta(hours=hours - 1)
 
 
+def _severity(ratio: pd.Series, alert_ratio: float) -> pd.Series:
+    """Q4 tier of a flagged hour, as in app/sql/q4_alerts.sql."""
+    return pd.Series(
+        ["alert" if r >= alert_ratio else "elevated" for r in ratio],
+        index=ratio.index,
+        dtype=object,
+    )
+
+
 def _live_rows(ba: pd.DataFrame, zone: pd.DataFrame, hours: int) -> pd.DataFrame:
     last, start = _live_window(ba, zone, hours)
     b = ba.assign(ENTITY_TYPE="ba", ENTITY=ba["BA_CODE"], ENTITY_NAME=ba["BA_NAME"])
@@ -794,6 +803,9 @@ class DemoDB:
         live["IS_ALERT"] = live["FIRST_ALERTED_UTC"].notna()
         live["NORM_P90"] = live["NORM_P90"].fillna(live["NORM_CALC"])
         live["RATIO"] = live["ABS_PCT_ERROR"] / live["NORM_P90"]
+        live["SEVERITY"] = _severity(live["RATIO"], float(p["alert_ratio"])).where(
+            live["IS_ALERT"], None
+        )
         live["IS_OVER_NORM"] = (
             (live["ABS_PCT_ERROR"] > live["NORM_P90"]) & ~live["IS_OUTLIER"]
         ).fillna(False)
@@ -813,6 +825,7 @@ class DemoDB:
             for t, e in zip(a["ENTITY_TYPE"], a["ENTITY"], strict=True)
         ]
         a["REGIME_LABEL"] = a["REGIME_KEY"].map(REGIME_LABEL)
+        a["SEVERITY"] = _severity(a["RATIO"], float(p["alert_ratio"]))
         a["ALERT_RANK"] = a.groupby("ENTITY_TYPE")["RATIO"].rank(method="min", ascending=False)
         a["ALERT_RANK"] = a["ALERT_RANK"].astype(int)
         a = a.sort_values(["HOUR_START_UTC", "RATIO"], ascending=[False, False])
@@ -823,6 +836,8 @@ class DemoDB:
         ok = self._ranked()
         s = self.stream_batches
         last_alert = self.alerts["HOUR_START_UTC"].max()
+        recent = self.alerts[self.alerts["HOUR_START_UTC"] > last_alert - pd.Timedelta(hours=24)]
+        is_alert = recent["RATIO"] >= float(p["alert_ratio"])
         row = {
             "N_BAS": self.ba["BA_CODE"].nunique(),
             "N_BA_HOURS": len(self.ba),
@@ -831,9 +846,8 @@ class DemoDB:
             "MEDIAN_APE": ok["ABS_PCT_ERROR"].median(),
             "N_DQ_SUSPECT_BAS": self.ba.loc[self.ba["DQ_SUSPECT"], "BA_CODE"].nunique(),
             "N_ZONE_HOURS": len(self.zone),
-            "ALERTS_LAST_24H": int(
-                (self.alerts["HOUR_START_UTC"] > last_alert - pd.Timedelta(hours=24)).sum()
-            ),
+            "ALERTS_LAST_24H": int(is_alert.sum()),
+            "ELEVATED_LAST_24H": int((~is_alert).sum()),
             "LAST_BATCH_UTC": s["PROCESSED_UTC"].max(),
             "LAST_LAG_SECONDS": s.sort_values("PROCESSED_UTC")["LAG_SECONDS"].iloc[-1],
         }

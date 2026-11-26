@@ -3,6 +3,7 @@
 -- the forecast-only hours ahead of the latest actual (ACTUAL_MW null).
 -- Binds: :hours         window length in hours, ending at the newest hour with an actual (e.g. 48)
 --        :entity_type   NULL = both, else ba | nyiso_zone
+--        :alert_ratio   RATIO from which a flagged hour is an 'alert' (app: 1.5)
 -- Why it is correct:
 -- * The window ends at the newest hour that has an ACTUAL in either fact, not at the wall clock,
 --   so the panel still shows the last live window after the stream is shut down (recorded demo).
@@ -14,6 +15,8 @@
 --   so the hours being judged are not part of their own yardstick.
 -- * IS_ALERT = the stream raised an alert; IS_OVER_NORM = the same rule re-applied here
 --   (APE > norm and not an outlier). Both are shown so a disagreement is visible, not hidden.
+-- * SEVERITY: 'alert' when the stream flagged the hour and RATIO >= :alert_ratio, 'elevated'
+--   when it flagged it below that, NULL otherwise (same tiers as q4_alerts).
 -- * The LEFT JOIN to FACT_LIVE_ALERT is on its full key (type, entity, hour): at most one match.
 WITH win AS (
     SELECT
@@ -140,6 +143,9 @@ SELECT
     j.NORM_P90,
     j.ABS_PCT_ERROR / NULLIF(j.NORM_P90, 0) AS RATIO,
     j.IS_ALERT,
+    CASE WHEN NOT j.IS_ALERT THEN NULL
+         WHEN j.ABS_PCT_ERROR / NULLIF(j.NORM_P90, 0) >= :alert_ratio THEN 'alert'
+         ELSE 'elevated' END AS SEVERITY,
     COALESCE(j.ABS_PCT_ERROR > j.NORM_P90 AND NOT j.IS_OUTLIER, FALSE) AS IS_OVER_NORM,
     j.TEMP_ACTUAL_F,
     j.REGIME_KEY,

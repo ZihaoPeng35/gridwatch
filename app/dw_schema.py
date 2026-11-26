@@ -205,7 +205,10 @@ GRAIN: dict[str, str] = {
     "DW.FACT_BA_HOUR": "one BA x one UTC hour (EIA-930 demand vs day-ahead forecast + weather)",
     "DW.FACT_NYISO_ZONE_HOUR": "one NYISO zone x one UTC hour (load, DA forecast, DA/RT price)",
     "DW.FACT_NODE_PRICE_HOUR": "one NYISO price node x one UTC hour (RT price averages)",
-    "DW.FACT_LIVE_ALERT": "one alerted (entity, hour): error above that entity's p90 norm",
+    "DW.FACT_LIVE_ALERT": (
+        "one flagged (entity, hour): error above that entity's p90 norm. Severity: RATIO >= 1.5"
+        " is an 'alert', below that 'elevated'"
+    ),
     "DW.FACT_STREAM_BATCH": "one Structured Streaming micro-batch (rows, lag)",
     "DW.BA_ERROR_NORM": (
         "one BA x month x local hour x regime p90/p50 error norm (LOCAL_HOUR NULL = fallback)"
