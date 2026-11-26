@@ -38,11 +38,24 @@ COLUMNS = (
 )
 GLOBAL_RUN = "global"  # run_id used when no export manifest exists yet
 
+# The newest run per table whose files have been merged. A manifest can land a few minutes
+# before its data files (volume-sync copies them in turn, the hourly load may run in between);
+# such a run is "pending", not failed, and is listed separately.
 LATEST_RUNS_SQL = """
-SELECT TABLE_NAME, RUN_ID
-FROM GRIDWATCH.OPS.EXPORT_MANIFEST
-QUALIFY ROW_NUMBER() OVER (PARTITION BY TABLE_NAME ORDER BY LOADED_AT DESC, RUN_ID DESC) = 1
-ORDER BY TABLE_NAME
+SELECT m.TABLE_NAME, m.RUN_ID
+FROM GRIDWATCH.OPS.EXPORT_MANIFEST m
+WHERE EXISTS (SELECT 1 FROM GRIDWATCH.OPS.LOAD_LOG l
+              WHERE l.TABLE_NAME = m.TABLE_NAME AND l.RUN_ID = m.RUN_ID AND l.STATUS = 'MERGED')
+QUALIFY ROW_NUMBER() OVER (PARTITION BY m.TABLE_NAME ORDER BY m.LOADED_AT DESC, m.RUN_ID DESC) = 1
+ORDER BY m.TABLE_NAME
+"""
+PENDING_RUNS_SQL = """
+SELECT m.TABLE_NAME, m.RUN_ID, m.LOADED_AT
+FROM GRIDWATCH.OPS.EXPORT_MANIFEST m
+WHERE NOT EXISTS (SELECT 1 FROM GRIDWATCH.OPS.LOAD_LOG l
+                  WHERE l.TABLE_NAME = m.TABLE_NAME AND l.RUN_ID = m.RUN_ID AND l.STATUS = 'MERGED')
+ORDER BY m.LOADED_AT DESC
+LIMIT 20
 """
 CHECKS_SQL = f"""
 SELECT {", ".join(COLUMNS)}
@@ -131,6 +144,9 @@ def run(conn, run_ids: list[str] | None, refresh: bool) -> list[dict]:
         result = json.loads(result) if isinstance(result, str) else result
         cur.execute(CHECKS_SQL, (result["check_id"],))
         records += [to_record(row) for row in cur.fetchall()]
+    cur.execute(PENDING_RUNS_SQL)
+    for table, run_id, loaded_at in cur.fetchall():
+        print(f"pending (manifest in, data not merged yet): {table} {run_id} since {loaded_at}")
     return records
 
 

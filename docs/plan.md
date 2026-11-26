@@ -28,10 +28,10 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 | Pollers (NYISO 5 min, EIA hourly) → GCS + Pub/Sub | live since Nov 16/17, 0 failures |
 | volume-sync (Pub/Sub events → Databricks Volume; hourly reconcile; Gold exports → GCS) | live since Nov 25 |
 | Databricks live job (`gridwatch-stream`, every 15 min, ~85 s per run) | live since Nov 25; exports Gold, live alerts and the micro-batch log |
-| History backfill (Cloud Run `backfill`) | NYISO, EIA-930 and NOAA ISD done; Open-Meteo `era5` / `forecast_d1` 2023-07+ finishing Nov 26 (daily quota) |
+| History backfill (Cloud Run `backfill`) | done Nov 26: NYISO, EIA-930, NOAA ISD (2015+) and Open-Meteo `era5` / `forecast_d1` (2023-07+) for all 120 points |
 | Reference data + Cloud SQL SCD2 (`gridwatch-ref`) | seeded and exported (779 price nodes, 10 retired); instance stopped when idle |
-| Batch Bronze → Silver → Gold + EDA (`gridwatch-batch`) | done: Silver 289.6 M rows, Gold `ba_hour` 6.35 M, `node_price_hour` 18.4 M; EDA in `docs/evidence/eda/` |
-| Snowflake star, loads, reconciliation | loaded; reconciliation **195/195** on Nov 26 (`docs/evidence/reconciliation/`) |
+| Batch Bronze → Silver → Gold + EDA (`gridwatch-batch`) | done: Silver 290.7 M rows, Gold `ba_hour` 6.35 M, `node_price_hour` 18.4 M; EDA in `docs/evidence/eda/` (run 20261126T031942Z) |
+| Snowflake star, loads, reconciliation | loaded; reconciliation **159/159** after the final history load, Nov 26 (`docs/evidence/reconciliation/`) |
 | Streamlit in Snowflake + MCP server | deployed and registered; all 25 app queries run on the live warehouse |
 | GitHub Actions CI + deploy (WIF) | on: every green CI on `main` rebuilds the image and updates the Cloud Run jobs |
 
@@ -39,7 +39,7 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 
 | Day | Work |
 |---|---|
-| Thu 11/26 | Last Open-Meteo day, then batch `--only weather,gold,export,eda` and a Snowflake reload. Retired BAs labeled by their last version. Stream metrics in Snowflake. |
+| Thu 11/26 | Done: last Open-Meteo day, batch `--only weather,gold,export,eda`, Snowflake reload, reconciliation green. Retired BAs labeled by their last version. Stream metrics in Snowflake. Q4 two tiers. |
 | Fri 11/27 | Q1–Q4 numbers checked by hand against Gold. Evidence export covers Databricks and Snowflake. |
 | Sat 11/28 | Q4 alerts reviewed on the regime norms. Teardown script dry run. |
 | Sun 11/29 – Mon 11/30 | End-to-end freeze candidate. README with architecture and redeploy steps. **~80 % mark: hand-off list below.** |

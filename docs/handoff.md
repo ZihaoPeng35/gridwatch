@@ -34,10 +34,11 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
 
 - **Q1:** run the Q1 pages and pick 3 findings, for example which BAs miss most, which seasons and hours, and how zones compare with the NYISO system.
 - **Q2:** use the temperature-error bins and the regression page. This covers 2023-07 onward, where weather data exists.
-  The forecast temperature error is measured against ERA5 (grid vs grid). First look (Nov 26, ~70 % of the
-  weather landed): the load-forecast error barely rises with the temperature-forecast error across all BAs
-  (lift about 1.0 up to 6 °F), but some BAs do show it (AECI, SC, DUK: miss hours carry 20–30 % larger
-  temperature errors). That contrast is the story: re-run once the weather is complete.
+  The forecast temperature error is measured against ERA5 (grid vs grid). With the complete weather
+  (Nov 26, all 120 points), the numbers tell this story:
+  - **Bins:** the load-forecast error climbs with the temperature-forecast error. From 0–1 °F to 10 °F or more, mean APE goes from 4.33 % to 5.78 % (1.33×) and p90 from 9.95 % to 13.4 %.
+  - **Regression:** per BA, R² is at most 1 %. The weather miss explains little of an ordinary hour; it drives the tail.
+  - **Miss hours:** in 65 % of BAs, miss hours carry larger temperature errors than normal hours (median lift 1.06). The strongest are AECI 1.29, SC 1.22, DUK 1.20 and ERCO 1.19.
 - **Q3:** use the zone-level page for the DA vs RT gap and the cost of miss hours. Node level is optional (2024+).
 - **Q4:** take a screenshot of the live panel during the recording window. It has two tiers:
   - **Elevated:** above the p90 norm for the same month, hour and temperature regime. About 1 in 6 BA-hours.
@@ -61,7 +62,7 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
   - 91 % of look-ahead RT prices are revised after first sight, vs 0.2 % of prices first seen after the fact.
   - The DST fall-back day has 25 zone-hours with 0 duplicate keys.
   - NYISO congestion has the opposite sign: the regression slope is −1.000.
-  - NOAA station vs ERA5 temperature: mean difference −0.02 °F, mean absolute 2.33 °F, correlation 0.984.
+  - NOAA station vs ERA5 temperature over 3.38 M point-hours: mean difference −0.10 °F, mean absolute 2.29 °F, correlation 0.985.
   - EIA NYIS demand vs the sum of NYISO zone loads: median difference 0.32 % over 98,497 hours (`docs/evidence/lake/cross_source.json`).
 
 ### 5. Data model slide and reconciliation story (stage 3 owner)
@@ -71,7 +72,7 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
   - 12 BAs retired between 2015 and 2026, for example OVEC (2018) and WACM / WAUW (2026-04). They keep a closed version; `IS_LATEST` still labels their history.
   - Three offshore wind price nodes (Empire Wind 1-1/1-2, Sunrise Wind) first appeared on 2026-11-23.
   - Evidence: `docs/evidence/scd2/price_node_lifecycle.csv`.
-- **Reconciliation:** the latest result is **195/195 checks passed** (`docs/evidence/reconciliation/reconciliation_20261126.*`). Tell the story of the bugs it caught:
+- **Reconciliation:** the latest result is **159/159 checks passed** after the final history load (`docs/evidence/reconciliation/reconciliation_20261126.*`). Tell the story of the bugs it caught:
   1. A mid-hour Gold window created 2,282 duplicate keys.
   2. An RT filter read 5 minutes past the window end and created partial hours.
   3. Alerts that Gold had cleared stayed in Snowflake, because exports carry only rows that exist.
