@@ -230,10 +230,11 @@ Snowflake:
 - Surrogate keys are `NUMBER` identities. Natural keys are kept as columns too.
 - SCD2 dims have `VALID_FROM TIMESTAMP_NTZ` and `VALID_TO TIMESTAMP_NTZ` (`9999-12-31` while open), plus `IS_CURRENT BOOLEAN`.
 - Facts join a dim version with `VALID_FROM <= HOUR_START_UTC < VALID_TO`.
+- `DIM_BA.IS_LATEST` marks the newest version of each `BA_CODE` (exactly one per code). For an active BA it is the current version. For a retired BA, which has no `IS_CURRENT` row, it is the last closed version. Queries that label facts by `BA_CODE` join on `IS_LATEST`, so retired BAs keep their name and region. `OPS.LOAD_REFERENCE()` recomputes it.
 
 | Table | Grain / key | Columns (beyond keys) |
 |---|---|---|
-| `DIM_BA` (SCD2) | `BA_SK`; natural `BA_CODE` | `BA_NAME, REGION_CODE, TIME_ZONE, PUBLISHES_FORECAST, IS_REGION` |
+| `DIM_BA` (SCD2) | `BA_SK`; natural `BA_CODE` | `BA_NAME, REGION_CODE, TIME_ZONE, PUBLISHES_FORECAST, IS_REGION, IS_LATEST` |
 | `DIM_NYISO_ZONE` (SCD2) | `ZONE_SK`; natural `PTID` | `ZONE_NAME, ISOLF_NAME` |
 | `DIM_PRICE_NODE` (SCD2) | `NODE_SK`; natural `PTID` | `NODE_NAME, LEVEL, FIRST_SEEN_UTC, LAST_SEEN_UTC` |
 | `DIM_WEATHER_POINT` (SCD1) | `POINT_SK`; natural `POINT_ID` | `PLACE_NAME, STATE, LAT, LON, CENSUS_GEOID` |

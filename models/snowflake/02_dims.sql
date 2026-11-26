@@ -138,12 +138,23 @@ CREATE TABLE IF NOT EXISTS GRIDWATCH.DW.DIM_BA (
   VALID_FROM         TIMESTAMP_NTZ NOT NULL,
   VALID_TO           TIMESTAMP_NTZ NOT NULL DEFAULT '9999-12-31'::TIMESTAMP_NTZ,
   IS_CURRENT         BOOLEAN       NOT NULL,
+  IS_LATEST          BOOLEAN       DEFAULT FALSE
+                     COMMENT 'Latest version of the BA_CODE (max VALID_FROM); label facts with it',
   SOURCE_FILE        VARCHAR(300)  COMMENT 'reference/ CSV the version came from',
   LOADED_AT          TIMESTAMP_NTZ,
   UPDATED_AT         TIMESTAMP_NTZ,
   PRIMARY KEY (BA_SK),
   UNIQUE (BA_CODE, VALID_FROM)
 ) COMMENT = 'Balancing authorities, SCD2 from ref.balancing_authority';
+-- IS_LATEST was added after the first deploy. IS_CURRENT marks the version valid today, so a
+-- RETIRED BA (its only/last version closed, e.g. OVEC, WAUE) has no current row at all, and a join
+-- on IS_CURRENT drops the labels of its history facts. IS_LATEST is TRUE on exactly one row per
+-- BA_CODE: the current version for an active BA, the last closed version for a retired one. It is
+-- recomputed by OPS.LOAD_REFERENCE() after every DIM_BA merge (and once below for existing rows).
+-- IF NOT EXISTS keeps re-apply idempotent; on an existing account the column lands after
+-- UPDATED_AT (queries select it by name).
+ALTER TABLE GRIDWATCH.DW.DIM_BA ADD COLUMN IF NOT EXISTS IS_LATEST BOOLEAN DEFAULT FALSE
+  COMMENT 'Latest version of the BA_CODE (max VALID_FROM); label facts with it';
 
 CREATE TABLE IF NOT EXISTS GRIDWATCH.DW.DIM_NYISO_ZONE (
   ZONE_SK     NUMBER IDENTITY(1, 1) ORDER NOT NULL,
@@ -213,8 +224,20 @@ CREATE TABLE IF NOT EXISTS GRIDWATCH.DW.BRIDGE_BA_WEATHER (
 -- Unknown members (SK = -1). Identity columns accept explicit values.
 MERGE INTO GRIDWATCH.DW.DIM_BA t
 USING (SELECT -1 AS sk) s ON t.BA_SK = s.sk
-WHEN NOT MATCHED THEN INSERT (BA_SK, BA_CODE, BA_NAME, VALID_FROM, VALID_TO, IS_CURRENT)
-  VALUES (-1, '?', 'Unknown', '1900-01-01'::TIMESTAMP_NTZ, '9999-12-31'::TIMESTAMP_NTZ, TRUE);
+WHEN NOT MATCHED THEN INSERT (BA_SK, BA_CODE, BA_NAME, VALID_FROM, VALID_TO, IS_CURRENT, IS_LATEST)
+  VALUES (-1, '?', 'Unknown', '1900-01-01'::TIMESTAMP_NTZ, '9999-12-31'::TIMESTAMP_NTZ, TRUE, TRUE);
+-- IS_LATEST for rows that existed before the column (same rule as OPS.LOAD_REFERENCE; the unknown
+-- member is the only row of code '?', so it is latest). Touches only rows whose value changes,
+-- and leaves UPDATED_AT alone (it drives OPS.RESOLVE_FACT_KEYS, which IS_LATEST does not affect).
+UPDATE GRIDWATCH.DW.DIM_BA t
+SET IS_LATEST = s.IS_LATEST
+FROM (
+  SELECT BA_SK,
+         ROW_NUMBER() OVER (PARTITION BY BA_CODE ORDER BY VALID_FROM DESC, BA_SK DESC) = 1
+           AS IS_LATEST
+  FROM GRIDWATCH.DW.DIM_BA
+) s
+WHERE t.BA_SK = s.BA_SK AND NOT EQUAL_NULL(t.IS_LATEST, s.IS_LATEST);
 MERGE INTO GRIDWATCH.DW.DIM_NYISO_ZONE t
 USING (SELECT -1 AS sk) s ON t.ZONE_SK = s.sk
 WHEN NOT MATCHED THEN INSERT (ZONE_SK, PTID, ZONE_NAME, VALID_FROM, VALID_TO, IS_CURRENT)

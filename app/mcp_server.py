@@ -133,8 +133,9 @@ def run_readonly_sql(sql: str, limit: int = 200) -> dict:
     when no other tool answers the question. Unqualified table names resolve to GRIDWATCH.DW.
     Rejected: more than one statement, any DDL/DML/USE/CALL/SHOW, SYSTEM$ functions, other
     databases. Comments are stripped and LIMIT is forced to at most `limit` (max 1000).
-    Join facts to DIM_BA on BA_SK; use DIM_BA.IS_CURRENT for names. Exclude IS_OUTLIER hours
-    and DQ_SUSPECT BAs when ranking errors.
+    Label facts by joining DIM_BA on BA_CODE AND IS_LATEST (one row per code, retired BAs
+    included); BA_SK is the version valid at that hour. Exclude IS_OUTLIER hours and
+    DQ_SUSPECT BAs when ranking errors.
 
     Args:
         sql: a single SELECT statement in Snowflake SQL.

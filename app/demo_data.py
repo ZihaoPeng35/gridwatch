@@ -863,8 +863,15 @@ class DemoDB:
             DQ_SUSPECT=("DQ_SUSPECT", "any"),
         )
         dim = pd.DataFrame(
-            [(c, n, r, tz, True) for c, n, r, tz, *_ in BAS],
-            columns=["BA_CODE", "BA_NAME", "REGION_CODE", "TIME_ZONE", "PUBLISHES_FORECAST"],
+            [(c, n, r, tz, True, False) for c, n, r, tz, *_ in BAS],
+            columns=[
+                "BA_CODE",
+                "BA_NAME",
+                "REGION_CODE",
+                "TIME_ZONE",
+                "PUBLISHES_FORECAST",
+                "IS_RETIRED",
+            ],
         )
         return dim.merge(g.reset_index(), on="BA_CODE", how="left").sort_values("BA_CODE")
 
@@ -1087,13 +1094,15 @@ class DemoDB:
     def _check_key_uniqueness(self, p: dict) -> pd.DataFrame:
         b = self.ba
         rows = [
-            ("BA codes with != 1 current DIM_BA row", 0),
+            ("BA codes with != 1 IS_LATEST DIM_BA row", 0),
+            ("IS_LATEST DIM_BA rows that are not the newest version", 0),
+            ("BA codes with > 1 IS_CURRENT DIM_BA row", 0),
             ("Overlapping DIM_BA versions", 0),
             (
                 "Duplicate FACT_BA_HOUR keys (BA_CODE, hour)",
                 len(b) - len(b.drop_duplicates(["BA_CODE", "HOUR_START_UTC"])),
             ),
-            ("Fact rows lost or multiplied by the current-version join", 0),
+            ("Fact rows lost or multiplied by the latest-version join", 0),
             ("Fact hours outside their DIM_BA version validity", 0),
             (
                 "Duplicate FACT_NYISO_ZONE_HOUR keys",
@@ -1218,16 +1227,29 @@ def build_star(db: DemoDB) -> dict[str, pd.DataFrame]:
                     pd.Timestamp("2015-01-01"),
                     SCD2_CHANGE,
                     False,
+                    False,
                 ]
             )
             sk += 1
-            dim_rows.append([sk, code, name, region, tz, True, False, SCD2_CHANGE, big, True])
+            dim_rows.append([sk, code, name, region, tz, True, False, SCD2_CHANGE, big, True, True])
         else:
             dim_rows.append(
-                [sk, code, name, region, tz, True, False, pd.Timestamp("2015-01-01"), big, True]
+                [
+                    sk,
+                    code,
+                    name,
+                    region,
+                    tz,
+                    True,
+                    False,
+                    pd.Timestamp("2015-01-01"),
+                    big,
+                    True,
+                    True,
+                ]
             )
     unknown_from = pd.Timestamp("1900-01-01")
-    dim_rows.append([-1, "?", "Unknown", None, None, None, None, unknown_from, big, True])
+    dim_rows.append([-1, "?", "Unknown", None, None, None, None, unknown_from, big, True, True])
     dim_ba = pd.DataFrame(dim_rows, columns=list(TABLES["DW.DIM_BA"]))
 
     ba = db.ba.copy()

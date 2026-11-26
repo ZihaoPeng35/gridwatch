@@ -36,7 +36,7 @@ evaluated AS (
         COALESCE(IFF(nf.N_HOURS >= 20, nf.P90, NULL), nc.P90) AS NORM_P90
     FROM GRIDWATCH.DW.FACT_BA_HOUR f
     LEFT JOIN GRIDWATCH.DW.DIM_BA cur
-        ON cur.BA_CODE = f.BA_CODE AND cur.IS_CURRENT AND cur.BA_SK > 0
+        ON cur.BA_CODE = f.BA_CODE AND cur.IS_LATEST AND cur.BA_SK > 0
     JOIN GRIDWATCH.DW.DIM_DATE d ON d.DATE_KEY = f.DATE_KEY
     LEFT JOIN norm_fine nf
         ON nf.BA_CODE = f.BA_CODE AND nf.MONTH = d.MONTH

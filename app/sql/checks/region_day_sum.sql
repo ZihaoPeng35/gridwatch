@@ -26,7 +26,7 @@ days AS (
         SUM(f.FORECAST_MW) AS FORECAST_MWH
     FROM GRIDWATCH.DW.FACT_BA_HOUR f
     LEFT JOIN GRIDWATCH.DW.DIM_BA cur
-        ON cur.BA_CODE = f.BA_CODE AND cur.IS_CURRENT AND cur.BA_SK > 0
+        ON cur.BA_CODE = f.BA_CODE AND cur.IS_LATEST AND cur.BA_SK > 0
     JOIN anchor a
         ON f.HOUR_START_UTC >= DATEADD(day, -13, a.CHECK_DATE)
         AND f.HOUR_START_UTC < DATEADD(day, 1, a.CHECK_DATE)

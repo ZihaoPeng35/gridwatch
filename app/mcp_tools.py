@@ -159,10 +159,11 @@ def list_balancing_authorities(db=None) -> dict:
         "list_balancing_authorities",
         {},
         df,
-        "one balancing authority (current DIM_BA version) with its hourly coverage",
+        "one balancing authority (latest DIM_BA version) with its hourly coverage",
         notes=[
             "DQ_SUSPECT BAs have a persistent bias > 10 % and are excluded from rankings.",
             "EIA regional totals (US48, NY, TEX, ...) are not BAs and are not listed.",
+            "IS_RETIRED BAs no longer report (no current DIM_BA version); their history stays.",
         ],
     )
 

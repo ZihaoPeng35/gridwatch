@@ -1,5 +1,5 @@
 -- Q1 Where & when: which balancing authorities miss their day-ahead forecast the most?
--- Grain of the result: one row per BA (natural BA_CODE), labelled with the CURRENT DIM_BA version.
+-- Grain of the result: one row per BA (natural BA_CODE), labelled with the LATEST DIM_BA version.
 -- Binds: :start_date, :end_date   local dates YYYY-MM-DD (inclusive)
 --        :season                  NULL = all, else winter | spring | summer | fall
 --        :local_hour              NULL = all, else 0-23 (local hour of the hour start)
@@ -7,8 +7,9 @@
 --        :min_hours               smallest sample a BA needs to be ranked
 -- Why it is correct:
 -- * Grouping is on the fact's natural key BA_CODE, so a BA whose attributes changed (SCD2: several
---   DIM_BA versions, several BA_SK values) stays ONE row; labels come from the CURRENT version.
---   That LEFT JOIN is many-to-one (one current row per code, checked by
+--   DIM_BA versions, several BA_SK values) stays ONE row; labels come from the LATEST version
+--   (IS_LATEST: the current one, or the last closed one of a retired BA, so a retired BA keeps
+--   its name and region). That LEFT JOIN is many-to-one (one IS_LATEST row per code, checked by
 --   checks/key_uniqueness.sql) and skips the unknown member (BA_SK = -1).
 -- * Outlier hours (abs_pct_error > 0.5) and dq_suspect BAs are excluded, as the contract says.
 --   COALESCE treats a missing flag as "not flagged" instead of silently dropping the row.
@@ -25,7 +26,7 @@ WITH base AS (
         f.DEMAND_MW
     FROM GRIDWATCH.DW.FACT_BA_HOUR f
     LEFT JOIN GRIDWATCH.DW.DIM_BA cur
-        ON cur.BA_CODE = f.BA_CODE AND cur.IS_CURRENT AND cur.BA_SK > 0
+        ON cur.BA_CODE = f.BA_CODE AND cur.IS_LATEST AND cur.BA_SK > 0
     JOIN GRIDWATCH.DW.DIM_DATE d ON d.DATE_KEY = f.DATE_KEY
     WHERE d.DATE BETWEEN TO_DATE(:start_date) AND TO_DATE(:end_date)
       AND f.ABS_PCT_ERROR IS NOT NULL

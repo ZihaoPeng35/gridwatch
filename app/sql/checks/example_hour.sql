@@ -17,7 +17,7 @@ WITH pick AS (
         f.ABS_PCT_ERROR, f.IS_OUTLIER, f.TEMP_ACTUAL_F, f.TEMP_FORECAST_F, f.REGIME_KEY
     FROM GRIDWATCH.DW.FACT_BA_HOUR f
     LEFT JOIN GRIDWATCH.DW.DIM_BA cur
-        ON cur.BA_CODE = f.BA_CODE AND cur.IS_CURRENT AND cur.BA_SK > 0
+        ON cur.BA_CODE = f.BA_CODE AND cur.IS_LATEST AND cur.BA_SK > 0
     WHERE f.BA_CODE = :ba_code
       AND (
           (:hour_start_utc IS NOT NULL AND f.HOUR_START_UTC = TO_TIMESTAMP_NTZ(:hour_start_utc))

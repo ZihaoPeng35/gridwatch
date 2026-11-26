@@ -29,6 +29,7 @@ TABLES: dict[str, tuple[str, ...]] = {
         "PUBLISHES_FORECAST",
         "IS_REGION",
         *_SCD2,
+        "IS_LATEST",  # newest version per BA_CODE, also for a retired BA (no IS_CURRENT row)
     ),
     "DW.DIM_NYISO_ZONE": ("ZONE_SK", "PTID", "ZONE_NAME", "ISOLF_NAME", *_SCD2),
     "DW.DIM_PRICE_NODE": (
@@ -189,7 +190,11 @@ TABLES: dict[str, tuple[str, ...]] = {
 }
 
 GRAIN: dict[str, str] = {
-    "DW.DIM_BA": "one VERSION of a BA (SCD2); IS_CURRENT = today's; BA_SK -1 = unknown member",
+    "DW.DIM_BA": (
+        "one VERSION of a BA (SCD2); IS_CURRENT = the version valid today (a retired BA has none); "
+        "IS_LATEST = the newest version, exactly one per BA_CODE, use it to label facts by "
+        "BA_CODE; BA_SK -1 = unknown member"
+    ),
     "DW.DIM_NYISO_ZONE": "one version of a NYISO load zone (SCD2), natural key PTID",
     "DW.DIM_PRICE_NODE": "one version of a NYISO price node (zone or generator, SCD2)",
     "DW.DIM_WEATHER_POINT": "one weather point (a Census place with lat/lon)",

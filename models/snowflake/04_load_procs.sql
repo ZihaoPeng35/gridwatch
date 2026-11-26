@@ -159,6 +159,21 @@ BEGIN
             s.VALID_FROM, s.VALID_TO, s.IS_CURRENT, s.FILE_NAME, SYSDATE(), SYSDATE());
   v_bas := SQLROWCOUNT;
 
+  -- IS_LATEST = the newest version of each BA_CODE (current for an active BA, the last closed one
+  -- for a retired BA); the app labels facts with it. Recomputed over all rows (the unknown member
+  -- is the only row of code '?', so it stays TRUE); only rows whose value changes are touched.
+  -- UPDATED_AT is left alone on purpose: IS_LATEST does not change SK resolution, so it must not
+  -- make OPS.RESOLVE_FACT_KEYS rescan that BA's facts.
+  UPDATE GRIDWATCH.DW.DIM_BA t
+  SET IS_LATEST = s.IS_LATEST
+  FROM (
+    SELECT BA_SK,
+           ROW_NUMBER() OVER (PARTITION BY BA_CODE ORDER BY VALID_FROM DESC, BA_SK DESC) = 1
+             AS IS_LATEST
+    FROM GRIDWATCH.DW.DIM_BA
+  ) s
+  WHERE t.BA_SK = s.BA_SK AND NOT EQUAL_NULL(t.IS_LATEST, s.IS_LATEST);
+
   MERGE INTO GRIDWATCH.DW.DIM_NYISO_ZONE t
   USING (
     SELECT * FROM (
