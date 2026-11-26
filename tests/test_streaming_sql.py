@@ -88,3 +88,12 @@ def test_gold_window_is_on_whole_hours():
     start, end = pipeline.gold_window(72)
     assert start.startswith("date_trunc('HOUR'") and end.startswith("date_trunc('HOUR'")
     _parse(f"SELECT {start}, {end}")
+
+
+def test_stream_log_is_exported_on_its_own_version_column():
+    spec, version = pipeline.export_spec("stream_batches")
+    assert spec is c.STREAM_BATCHES and version == "processed_utc"
+    assert pipeline.export_spec("ba_hour") == (c.GOLD["ba_hour"], "updated_utc")
+    for table, (tcol, measures) in {**pipeline.EXPORT_TABLES, **pipeline.STREAM_LOG_EXPORT}.items():
+        cols = {n for n, _ in pipeline.export_spec(table)[0].columns}
+        assert tcol in cols and set(measures) <= cols

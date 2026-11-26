@@ -212,6 +212,18 @@ Each Silver table holds one row per natural key, and the latest version wins.
 **Stream batch log:** `gridwatch_ops.stream_batches` has one row per `foreachBatch`. Columns:
 `stream STRING, batch_id BIGINT, processed_utc TIMESTAMP, rows_in, rows_inserted, rows_updated BIGINT, max_event_utc TIMESTAMP, lag_seconds DOUBLE`.
 
+**Exports (`streaming.pipeline.export_gold`):** incremental. A run exports the rows whose version
+column is at or after a cutoff. For Gold tables that column is `updated_utc` and the cutoff is the
+start of the Gold refresh. For `stream_batches` it is `processed_utc` and the cutoff is the start of
+the stream step. The first `stream_batches` export ships the whole log. Two consequences for
+Snowflake:
+- Every stream run re-stamps `updated_utc` on each live alert still valid in its 48 h window. So
+  inside the newest run's key range, an older DW alert is one that Gold's MERGE deleted after a
+  revision. `OPS.MERGE_LIVE_ALERTS` deletes it and logs `STATUS = 'CLEARED'` in `OPS.LOAD_LOG`.
+- A later run may revise a key that an earlier run exported. Reconciliation counts such a key at the
+  earlier run's staged value (`dw_range_sum`). `dw_range_revised_later` proves that the DW version
+  of each such key is newer or equal.
+
 ## Snowflake star (`GRIDWATCH.DW`)
 
 **Key rules:**

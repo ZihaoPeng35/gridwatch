@@ -15,36 +15,34 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
   | NYISO `pal`, `isolf`, `damlbmp_zone`, `realtime_zone` | 2015-07 → now | small files |
   | NYISO `realtime_gen` (nodal prices) | 2024-01 → now in Databricks | ~230 M rows of the ~1 B-row, 12.2 GB-zipped history |
   | Weather actuals: NOAA ISD-Lite (no quota) | 2015-07 → now for all 120 points | hourly station observations, ~150 MB |
-  | Weather day-ahead forecast: Open-Meteo `forecast_d1` | 2023-07 → now | finishes in the next daily run (free per-IP limit) |
+  | Weather day-ahead forecast and ERA5: Open-Meteo `forecast_d1`, `era5` | 2023-07 → now | one daily run per free per-IP quota; last run Nov 26 |
 
   Q1 (including by temperature regime) uses the full 2015–2026 span; Q2 (forecast vs actual temperature) uses 2023-07 onward.
 - **Q3:** zone level is in scope. Node level is the trim: Gold `node_price_hour` covers 2024+ only.
 - **Snowflake:** the project trial was created Nov 25 ($400 credit, 30 days, so it expires about Dec 25).
 
-## Status
+## Status (Nov 26, 00:30 UTC)
 
 | Piece | State |
 |---|---|
 | Pollers (NYISO 5 min, EIA hourly) → GCS + Pub/Sub | live since Nov 16/17, 0 failures |
-| volume-sync (Pub/Sub events → Databricks Volume; hourly reconcile; Gold exports → GCS) | live Nov 25 |
-| Databricks Silver/Gold live job (`gridwatch-stream`, Asset Bundle) | deployed Nov 25, first runs |
-| History backfill (Cloud Run `backfill`, 4 executions) | running Nov 25 |
-| Reference data + Cloud SQL SCD2 (`gridwatch-ref`) | built; instance being created Nov 25 |
-| Batch Bronze → Silver → Gold + EDA (`gridwatch-batch`) | in progress |
-| Snowflake star, loads, reconciliation | code in progress; account exists |
-| Streamlit in Snowflake + MCP server | code in progress |
-| GitHub Actions deploy (WIF) | written; needs one WIF setup run |
+| volume-sync (Pub/Sub events → Databricks Volume; hourly reconcile; Gold exports → GCS) | live since Nov 25 |
+| Databricks live job (`gridwatch-stream`, every 15 min, ~85 s per run) | live since Nov 25; exports Gold, live alerts and the micro-batch log |
+| History backfill (Cloud Run `backfill`) | NYISO, EIA-930 and NOAA ISD done; Open-Meteo `era5` / `forecast_d1` 2023-07+ finishing Nov 26 (daily quota) |
+| Reference data + Cloud SQL SCD2 (`gridwatch-ref`) | seeded and exported (779 price nodes, 10 retired); instance stopped when idle |
+| Batch Bronze → Silver → Gold + EDA (`gridwatch-batch`) | done: Silver 289.6 M rows, Gold `ba_hour` 6.35 M, `node_price_hour` 18.4 M; EDA in `docs/evidence/eda/` |
+| Snowflake star, loads, reconciliation | loaded; reconciliation **195/195** on Nov 26 (`docs/evidence/reconciliation/`) |
+| Streamlit in Snowflake + MCP server | deployed and registered; all 25 app queries run on the live warehouse |
+| GitHub Actions CI + deploy (WIF) | on: every green CI on `main` rebuilds the image and updates the Cloud Run jobs |
 
 ## Remaining work, by day
 
 | Day | Work |
 |---|---|
-| Wed 11/25 | Live job verified on real files. Backfill landed. Cloud SQL seeded and exported. Snowflake bootstrap. |
-| Thu 11/26 | History Silver/Gold on Databricks. Snowflake deploy + first loads from `exports/`. Weather day 2. |
-| Fri 11/27 | Facts loaded with reconciliation green. Streamlit deployed in Snowflake. MCP registered in Claude. CD (WIF) on. |
-| Sat 11/28 | Q1–Q4 numbers checked by hand. EDA evidence in `docs/evidence/`. Weather day 3 (Q2 complete). |
-| Sun 11/29 | Q4 alerts tuned on real norms. Teardown script covers every service. Evidence export covers Databricks and Snowflake. |
-| Mon 11/30 | End-to-end freeze candidate. README with architecture and redeploy steps. **~80 % mark: hand-off list below.** |
+| Thu 11/26 | Last Open-Meteo day, then batch `--only weather,gold,export,eda` and a Snowflake reload. Retired BAs labeled by their last version. Stream metrics in Snowflake. |
+| Fri 11/27 | Q1–Q4 numbers checked by hand against Gold. Evidence export covers Databricks and Snowflake. |
+| Sat 11/28 | Q4 alerts reviewed on the regime norms. Teardown script dry run. |
+| Sun 11/29 – Mon 11/30 | End-to-end freeze candidate. README with architecture and redeploy steps. **~80 % mark: hand-off list below.** |
 | Tue 12/1 – Thu 12/3 | Teammates take the hand-off items. Bug fixes. One full dry run of the demo. |
 | Fri 12/4 – Sat 12/5 | Buffer. Recording starts Dec 5. |
 

@@ -178,6 +178,18 @@ EXPORT_TABLES = {
     "node_price_hour": ("hour_start_utc", ("rt_lbmp_avg",)),
     "live_alerts": ("hour_start_utc", ("abs_pct_error",)),
 }
+# The micro-batch log (ops, not Gold) goes to the warehouse too: stream metrics for the evidence
+# and the live panel. Its rows are written while the streams run, before the Gold refresh.
+STREAM_LOG_EXPORT = {
+    "stream_batches": ("processed_utc", ("rows_in", "rows_inserted", "rows_updated")),
+}
+
+
+def export_spec(table: str) -> tuple[c.TableSpec, str]:
+    """(table spec, version column the export filters on) for an exported table."""
+    if table == c.STREAM_BATCHES.name:
+        return c.STREAM_BATCHES, c.STREAM_BATCHES.event_col  # written once, never revised
+    return c.GOLD[table], "updated_utc"
 
 
 def setup(spark, catalog: str = c.CATALOG, prefix: str = c.SCHEMA_PREFIX) -> None:
@@ -369,11 +381,12 @@ def refresh_gold(spark, catalog: str, prefix: str, hours_back: int = 72) -> date
 
 def export_gold(spark, volume: str, catalog: str, prefix: str, since: datetime, run_id: str,
                 tables=EXPORT_TABLES) -> list[dict]:  # fmt: skip
-    """Write Gold rows updated since `since` to exports/<table>/<run_id>/ + a manifest."""
+    """Write rows updated since `since` to exports/<table>/<run_id>/ + a manifest."""
     manifests = []
     for table, (tcol, measures) in tables.items():
-        fqn = c.GOLD[table].fqn(catalog, prefix)
-        df = spark.sql(f"SELECT * FROM {fqn} WHERE updated_utc >= {_sql_ts(since)}")
+        spec, version_col = export_spec(table)
+        fqn = spec.fqn(catalog, prefix)
+        df = spark.sql(f"SELECT * FROM {fqn} WHERE {version_col} >= {_sql_ts(since)}")
         agg = ", ".join(
             [f"count(*) AS rows, min({tcol}) AS lo, max({tcol}) AS hi"]
             + [f"sum({m}) AS sum_{m}" for m in measures]
@@ -418,9 +431,18 @@ def run(spark, *, catalog=c.CATALOG, prefix=c.SCHEMA_PREFIX, streams=None, gold_
     volume, checkpoints = c.volume_root(catalog, prefix), c.checkpoint_root(catalog, prefix)
     setup(spark, catalog, prefix)
     refs = refresh_reference(spark, volume, catalog, prefix, dbutils)
+    streams_started = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
     run_streams(spark, volume, checkpoints, catalog, prefix, only=streams)
     since = refresh_gold(spark, catalog, prefix, gold_hours)
-    manifests = export_gold(spark, volume, catalog, prefix, since, new_run_id()) if export else []
+    manifests = []
+    if export:
+        run_id = new_run_id()
+        manifests = export_gold(spark, volume, catalog, prefix, since, run_id)
+        # this run's micro-batches; the first export ships the whole log (MERGE dedupes)
+        first = not _path_exists(f"{volume}/exports/_manifests/stream_batches")
+        log_since = datetime(1970, 1, 1) if first else streams_started
+        manifests += export_gold(spark, volume, catalog, prefix, log_since, run_id,
+                                 tables=STREAM_LOG_EXPORT)  # fmt: skip
     summary = {
         "event": "gridwatch_stream_run",
         "reference_loaded": refs,
