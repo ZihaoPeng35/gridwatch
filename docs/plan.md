@@ -39,7 +39,7 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 ## Incident: EIA API outage (Nov 26)
 
 - **What happened:** from about 04:20 UTC the EIA data API timed out on every request (HTTP 504 from its CDN after 60 s, even for a 6-hour single-BA query). One poll got through at 08:20; Gold `ba_hour` stops at 06:00 UTC.
-- **Our bug it exposed:** 5 attempts × 60 s outlasted the 300 s task timeout, so Cloud Run killed tasks mid-retry and retried them for nothing. Fixed in `6008713`: a fetch deadline (EIA 240 s, NYISO 200 s).
+- **Our bug it exposed:** 5 attempts × 60 s outlasted the 300 s task timeout, so Cloud Run killed tasks mid-retry and retried them for nothing. Fixed in `6008713`: a fetch deadline (EIA 240 s, NYISO 200 s). Verified live at the 21:20 UTC run: four attempts, the last one's read timeout cut to 50 s, then a logged `deadline reached` error and a clean exit before the task limit.
 - **Recovery is automatic:** each run re-reads 48 h and landing is idempotent, so the first good run fills the gap. For an outage longer than 48 h, run once with a longer window: `gcloud run jobs execute eia-poller --region=us-central1 --update-env-vars=EIA_LOOKBACK_HOURS=96`.
 - **Meanwhile:** the Q4 panel and the Overview page show the data's real age (`LAST_HOUR_UTC`), so they say the BA numbers are stale instead of hiding it.
 
