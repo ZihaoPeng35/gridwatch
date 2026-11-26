@@ -1,13 +1,13 @@
 [
  {
   "stream": "eia_region_data",
-  "batches": "2",
-  "rows_in": "1292788",
+  "batches": "6",
+  "rows_in": "1320708",
   "inserted": "16459",
-  "updated": "1279",
+  "updated": "4878",
   "first_batch_utc": "2026-11-25T19:49:03.625Z",
-  "last_batch_utc": "2026-11-25T19:49:20.941Z",
-  "lag_p50_min": "-730.7",
+  "last_batch_utc": "2026-11-25T23:25:36.811Z",
+  "lag_p50_min": "85.9",
   "lag_p90_min": "9349.1"
  },
  {
@@ -34,24 +34,24 @@
  },
  {
   "stream": "nyiso_pal",
-  "batches": "4",
-  "rows_in": "3488177",
-  "inserted": "27500",
+  "batches": "22",
+  "rows_in": "3606933",
+  "inserted": "28094",
   "updated": "0",
   "first_batch_utc": "2026-11-25T19:46:22.142Z",
-  "last_batch_utc": "2026-11-25T19:53:32.935Z",
-  "lag_p50_min": "20.9",
-  "lag_p90_min": "10986.4"
+  "last_batch_utc": "2026-11-26T00:25:55.459Z",
+  "lag_p50_min": "20.0",
+  "lag_p90_min": "21.7"
  },
  {
   "stream": "nyiso_realtime_zone",
-  "batches": "4",
-  "rows_in": "4953959",
-  "inserted": "37710",
-  "updated": "195",
+  "batches": "22",
+  "rows_in": "5125184",
+  "inserted": "38520",
+  "updated": "2889",
   "first_batch_utc": "2026-11-25T19:47:23.734Z",
-  "last_batch_utc": "2026-11-25T19:53:46.225Z",
-  "lag_p50_min": "-128.9",
-  "lag_p90_min": "10967.4"
+  "last_batch_utc": "2026-11-26T00:26:20.612Z",
+  "lag_p50_min": "5.2",
+  "lag_p90_min": "6.6"
  }
 ]

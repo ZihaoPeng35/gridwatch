@@ -1,8 +1,12 @@
 [
  {
-  "hours": "71",
-  "mean_abs_diff_mw": "65.3",
-  "mean_abs_diff_pct": "0.411",
-  "max_abs_diff_mw": "180.4"
+  "hours": "98497",
+  "hours_no_eia_demand": "17",
+  "mean_abs_diff_mw": "66.8",
+  "mean_abs_diff_pct": "0.384",
+  "median_abs_diff_pct": "0.319",
+  "p99_abs_diff_pct": "1.224",
+  "first_hour_utc": "2015-07-01T04:00:00.000Z",
+  "last_hour_utc": "2026-11-25T23:00:00.000Z"
  }
 ]

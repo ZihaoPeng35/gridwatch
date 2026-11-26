@@ -15,16 +15,16 @@
  },
  {
   "dataset": "pal",
-  "sightings": "3488177",
-  "distinct_keys": "27500",
-  "sightings_per_key": "126.8",
-  "file_versions": "2204"
+  "sightings": "3606933",
+  "distinct_keys": "28094",
+  "sightings_per_key": "128.4",
+  "file_versions": "2257"
  },
  {
   "dataset": "realtime_zone",
-  "sightings": "4953959",
-  "distinct_keys": "37710",
-  "sightings_per_key": "131.4",
-  "file_versions": "2163"
+  "sightings": "5125184",
+  "distinct_keys": "38520",
+  "sightings_per_key": "133.1",
+  "file_versions": "2216"
  }
 ]

@@ -82,9 +82,17 @@ WITH ny AS (
 ), eia AS (
   SELECT hour_start_utc, demand_mw FROM {C}.gridwatch_gold.ba_hour WHERE ba_code = 'NYIS'
 )
-SELECT count(*) AS hours, round(avg(abs(e.demand_mw - n.actual_mw)), 1) AS mean_abs_diff_mw,
-       round(avg(abs(e.demand_mw - n.actual_mw) / e.demand_mw) * 100, 3) AS mean_abs_diff_pct,
-       round(max(abs(e.demand_mw - n.actual_mw)), 1) AS max_abs_diff_mw
+-- EIA's raw demand has zero / negative outlier hours (see the EDA): reported, then excluded
+SELECT count(*) AS hours, count_if(NOT coalesce(e.demand_mw > 0, false)) AS hours_no_eia_demand,
+       round(avg(abs(e.demand_mw - n.actual_mw)) FILTER (WHERE e.demand_mw > 0), 1)
+         AS mean_abs_diff_mw,
+       round(avg(abs(e.demand_mw - n.actual_mw) / e.demand_mw) FILTER (WHERE e.demand_mw > 0)
+         * 100, 3) AS mean_abs_diff_pct,
+       round(percentile_approx(abs(e.demand_mw - n.actual_mw) / e.demand_mw, 0.5)
+         FILTER (WHERE e.demand_mw > 0) * 100, 3) AS median_abs_diff_pct,
+       round(percentile_approx(abs(e.demand_mw - n.actual_mw) / e.demand_mw, 0.99)
+         FILTER (WHERE e.demand_mw > 0) * 100, 3) AS p99_abs_diff_pct,
+       min(hour_start_utc) AS first_hour_utc, max(hour_start_utc) AS last_hour_utc
 FROM eia e JOIN ny n USING (hour_start_utc)""",
 }
 
