@@ -21,7 +21,7 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 - **Q3:** zone level is in scope. Node level is the trim: Gold `node_price_hour` covers 2024+ only.
 - **Snowflake:** the project trial was created Nov 25 ($400 credit, 30 days, so it expires about Dec 25).
 
-## Status (Nov 26, 00:30 UTC)
+## Status (Nov 26, 21:00 UTC)
 
 | Piece | State |
 |---|---|
@@ -32,6 +32,7 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 | Reference data + Cloud SQL SCD2 (`gridwatch-ref`) | seeded and exported (779 price nodes, 10 retired); instance stopped when idle |
 | Batch Bronze → Silver → Gold + EDA (`gridwatch-batch`) | done: Silver 290.7 M rows, Gold `ba_hour` 6.35 M, `node_price_hour` 18.4 M; EDA in `docs/evidence/eda/` (run 20261126T031942Z) |
 | Snowflake star, loads, reconciliation | loaded; reconciliation **159/159** after the final history load, Nov 26 (`docs/evidence/reconciliation/`) |
+| Q1–Q4 numbers check | the app SQL on Snowflake vs independent Spark SQL on Gold: **66/66** match, Nov 26 (`docs/evidence/numbers/`) |
 | Streamlit in Snowflake + MCP server | deployed and registered; all 25 app queries run on the live warehouse |
 | GitHub Actions CI + deploy (WIF) | on: every green CI on `main` rebuilds the image and updates the Cloud Run jobs |
 
@@ -40,8 +41,8 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 | Day | Work |
 |---|---|
 | Thu 11/26 | Done: last Open-Meteo day, batch `--only weather,gold,export,eda`, Snowflake reload, reconciliation green. Retired BAs labeled by their last version. Stream metrics in Snowflake. Q4 two tiers. |
-| Fri 11/27 | Q1–Q4 numbers checked by hand against Gold. Evidence export covers Databricks and Snowflake. |
-| Sat 11/28 | Q4 alerts reviewed on the regime norms. Teardown script dry run. |
+| Fri 11/27 | Done early (Nov 26): Q1–Q4 recomputed on Gold, 66/66 (`tools/check_numbers.py`). Evidence export covers Databricks (`export_lake_evidence.py`) and Snowflake (`export_warehouse_evidence.py`, all 25 query outputs). Still open: the GCP log export, which needs a fresh `gcloud auth login`. |
+| Sat 11/28 | Q4 alerts: done (two tiers). Teardown script: `-DryRun` now also lists every resource `-Delete` removes, and pausing suspends Snowflake too; the dry run itself needs gcloud. |
 | Sun 11/29 – Mon 11/30 | End-to-end freeze candidate. README with architecture and redeploy steps. **~80 % mark: hand-off list below.** |
 | Tue 12/1 – Thu 12/3 | Teammates take the hand-off items. Bug fixes. One full dry run of the demo. |
 | Fri 12/4 – Sat 12/5 | Buffer. Recording starts Dec 5. |

@@ -1,14 +1,14 @@
 [
  {
   "was_lookahead": "false",
-  "intervals": "25860",
+  "intervals": "28155",
   "price_changed": "60",
   "mean_abs_change_usd": "0.0"
  },
  {
   "was_lookahead": "true",
-  "intervals": "12660",
-  "price_changed": "11538",
-  "mean_abs_change_usd": "9.86"
+  "intervals": "13965",
+  "price_changed": "12737",
+  "mean_abs_change_usd": "9.64"
  }
 ]

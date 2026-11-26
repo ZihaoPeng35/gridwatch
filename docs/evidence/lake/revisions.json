@@ -1,19 +1,19 @@
 [
  {
   "t": "eia_ba_hour",
-  "keys": "6561",
-  "revised_keys": "3654",
-  "max_revisions": "5"
+  "keys": "6750",
+  "revised_keys": "3849",
+  "max_revisions": "8"
  },
  {
   "t": "nyiso_lbmp_5min",
-  "keys": "2196335",
-  "revised_keys": "465",
+  "keys": "2199935",
+  "revised_keys": "1755",
   "max_revisions": "10"
  },
  {
   "t": "nyiso_load_5min",
-  "keys": "28094",
+  "keys": "30734",
   "revised_keys": "0",
   "max_revisions": "0"
  }

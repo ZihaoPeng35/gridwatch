@@ -5,6 +5,11 @@ param([string]$Freshness = "2d")
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\config.ps1"
 $root = Resolve-Path "$PSScriptRoot\..\.."
+# Fail before writing anything: with expired credentials every gcloud call below would print an
+# error and Out-File would replace the last good export with empty files.
+if (-not (Test-Gcloud auth print-access-token)) {
+    throw "gcloud is not authenticated (or needs reauthentication): run 'gcloud auth login' first"
+}
 $out = Join-Path $root "data\evidence_raw"
 New-Item -ItemType Directory -Force $out | Out-Null
 

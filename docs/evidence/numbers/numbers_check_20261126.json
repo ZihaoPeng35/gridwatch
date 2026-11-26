@@ -1,0 +1,928 @@
+{
+  "generated_utc": "2026-11-26T20:26:30+00:00",
+  "window": {
+    "start": "2015-07-01",
+    "weather_start": "2021-01-01",
+    "end": "2026-11-21"
+  },
+  "engines": {
+    "snowflake": "app/sql/*.sql on GRIDWATCH.DW (role GRIDWATCH_RO)",
+    "gold": "independent Spark SQL on workspace.gridwatch_gold (tools/check_numbers.py)"
+  },
+  "tolerance": {
+    "rel": 1e-09,
+    "abs_int_ratio": 1e-06
+  },
+  "comparisons": 66,
+  "failed": 0,
+  "q4": {
+    "cutoff_run_id": "20261126T201207Z_ba86e0",
+    "cutoff_hour_utc": "2026-11-24 20:00:00",
+    "final_hours": {
+      "first": "2026-11-23 21:00:00",
+      "last": "2026-11-24 19:00:00"
+    },
+    "tiers_final_hours": {
+      "snowflake": {
+        "alert": 80,
+        "elevated": 93,
+        "by_entity_type": {
+          "ba": {
+            "alert": 75,
+            "elevated": 78
+          },
+          "nyiso_zone": {
+            "alert": 5,
+            "elevated": 15
+          }
+        }
+      },
+      "gold": {
+        "alert": 80,
+        "elevated": 93,
+        "by_entity_type": {
+          "ba": {
+            "alert": 75,
+            "elevated": 78
+          },
+          "nyiso_zone": {
+            "alert": 5,
+            "elevated": 15
+          }
+        }
+      }
+    },
+    "in_flight": {
+      "snowflake": 416,
+      "gold": 416
+    }
+  },
+  "headlines_snowflake": {
+    "q1_ba_ranking": [
+      {
+        "BA_CODE": "OVEC",
+        "N_HOURS": 18573,
+        "MEDIAN_APE": 0.14285714285714285
+      },
+      {
+        "BA_CODE": "SPA",
+        "N_HOURS": 78875,
+        "MEDIAN_APE": 0.10869565217391304
+      },
+      {
+        "BA_CODE": "WALC",
+        "N_HOURS": 97990,
+        "MEDIAN_APE": 0.06910569105691057
+      },
+      {
+        "BA_CODE": "DOPD",
+        "N_HOURS": 96175,
+        "MEDIAN_APE": 0.0661764705882353
+      },
+      {
+        "BA_CODE": "BHBA",
+        "N_HOURS": 4129,
+        "MEDIAN_APE": 0.06617038875103391
+      }
+    ],
+    "q1_by_regime": [
+      {
+        "REGIME_KEY": 1,
+        "REGIME_LABEL": "<20F",
+        "SEASON": "fall",
+        "N_HOURS": 3727,
+        "MEDIAN_APE": 0.042491268917345754,
+        "P90_APE": 0.1316605467156263,
+        "SHARE_OF_HOURS": 0.003237
+      },
+      {
+        "REGIME_KEY": 2,
+        "REGIME_LABEL": "20-35F",
+        "SEASON": "fall",
+        "N_HOURS": 44721,
+        "MEDIAN_APE": 0.029414257862168346,
+        "P90_APE": 0.1019644527595884,
+        "SHARE_OF_HOURS": 0.038836
+      },
+      {
+        "REGIME_KEY": 3,
+        "REGIME_LABEL": "35-50F",
+        "SEASON": "fall",
+        "N_HOURS": 206074,
+        "MEDIAN_APE": 0.02618657937806874,
+        "P90_APE": 0.08955223880597014,
+        "SHARE_OF_HOURS": 0.178955
+      },
+      {
+        "REGIME_KEY": 4,
+        "REGIME_LABEL": "50-65F",
+        "SEASON": "fall",
+        "N_HOURS": 377579,
+        "MEDIAN_APE": 0.02453911568144669,
+        "P90_APE": 0.08943089430894309,
+        "SHARE_OF_HOURS": 0.32789
+      },
+      {
+        "REGIME_KEY": 5,
+        "REGIME_LABEL": "65-80F",
+        "SEASON": "fall",
+        "N_HOURS": 357781,
+        "MEDIAN_APE": 0.029780564263322883,
+        "P90_APE": 0.10603829160530191,
+        "SHARE_OF_HOURS": 0.310698
+      }
+    ],
+    "q1_ny_zones": [
+      {
+        "ZONE_NAME": "MHK VL",
+        "N_HOURS": 98418,
+        "MAPE": 0.13099315550497145
+      },
+      {
+        "ZONE_NAME": "MILLWD",
+        "N_HOURS": 98388,
+        "MAPE": 0.06478698856814334
+      },
+      {
+        "ZONE_NAME": "HUD VL",
+        "N_HOURS": 98435,
+        "MAPE": 0.05227240519329765
+      },
+      {
+        "ZONE_NAME": "CENTRL",
+        "N_HOURS": 98437,
+        "MAPE": 0.04885443631911381
+      },
+      {
+        "ZONE_NAME": "CAPITL",
+        "N_HOURS": 98440,
+        "MAPE": 0.04407653806307247
+      }
+    ],
+    "q2_temp_bins": [
+      {
+        "BIN_KEY": 6,
+        "N_HOURS": 8996,
+        "MEAN_APE": 0.05777225564420923
+      },
+      {
+        "BIN_KEY": 5,
+        "N_HOURS": 80248,
+        "MEAN_APE": 0.048995598224414454
+      },
+      {
+        "BIN_KEY": 4,
+        "N_HOURS": 175153,
+        "MEAN_APE": 0.045886818925505286
+      },
+      {
+        "BIN_KEY": 3,
+        "N_HOURS": 403870,
+        "MEAN_APE": 0.04427349741194334
+      },
+      {
+        "BIN_KEY": 2,
+        "N_HOURS": 305075,
+        "MEAN_APE": 0.04347879850626169
+      }
+    ],
+    "q2_ba_regression": [
+      {
+        "BA_CODE": "NEVP",
+        "N_HOURS": 29010,
+        "R2_ABS": 0.033647456931265814
+      },
+      {
+        "BA_CODE": "TVA",
+        "N_HOURS": 29235,
+        "R2_ABS": 0.01217282321456253
+      },
+      {
+        "BA_CODE": "DUK",
+        "N_HOURS": 29170,
+        "R2_ABS": 0.01196136870570578
+      },
+      {
+        "BA_CODE": "CISO",
+        "N_HOURS": 28945,
+        "R2_ABS": 0.011892718446300597
+      },
+      {
+        "BA_CODE": "ERCO",
+        "N_HOURS": 29172,
+        "R2_ABS": 0.01056007416225919
+      }
+    ],
+    "q2_miss_hours": [
+      {
+        "BA_CODE": "AECI",
+        "N_HOURS": 29124,
+        "TEMP_ERR_LIFT": 1.2923784701970384
+      },
+      {
+        "BA_CODE": "SC",
+        "N_HOURS": 28819,
+        "TEMP_ERR_LIFT": 1.219920456717226
+      },
+      {
+        "BA_CODE": "DUK",
+        "N_HOURS": 29052,
+        "TEMP_ERR_LIFT": 1.2006200805687115
+      },
+      {
+        "BA_CODE": "TPWR",
+        "N_HOURS": 28859,
+        "TEMP_ERR_LIFT": 1.2004161781084004
+      },
+      {
+        "BA_CODE": "ERCO",
+        "N_HOURS": 29079,
+        "TEMP_ERR_LIFT": 1.1865753622757529
+      }
+    ],
+    "q3_zone_cost": [
+      {
+        "ZONE_NAME": "N.Y.C.",
+        "COST_PER_MISS_HOUR": 10773.33007559137
+      },
+      {
+        "ZONE_NAME": "LONGIL",
+        "COST_PER_MISS_HOUR": 10415.377565711635
+      },
+      {
+        "ZONE_NAME": "CENTRL",
+        "COST_PER_MISS_HOUR": 3528.6734531587012
+      },
+      {
+        "ZONE_NAME": "CAPITL",
+        "COST_PER_MISS_HOUR": 2792.801207615114
+      },
+      {
+        "ZONE_NAME": "WEST",
+        "COST_PER_MISS_HOUR": 2757.644897517224
+      }
+    ]
+  },
+  "results": [
+    {
+      "CHECK": "q1_ba_ranking",
+      "COLUMN": "(keys)",
+      "SNOWFLAKE": 50,
+      "GOLD": 50,
+      "MAX_ABS_DIFF": 0,
+      "MAX_REL_DIFF": null,
+      "PASSED": true,
+      "DETAIL": "50 keys match"
+    },
+    {
+      "CHECK": "q1_ba_ranking",
+      "COLUMN": "N_HOURS",
+      "SNOWFLAKE": 4502249.0,
+      "GOLD": 4502249.0,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "50 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ba_ranking",
+      "COLUMN": "MEDIAN_APE",
+      "SNOWFLAKE": 1.8373361525449736,
+      "GOLD": 1.8373361525449736,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "50 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ba_ranking",
+      "COLUMN": "P90_APE",
+      "SNOWFLAKE": 5.490187598532168,
+      "GOLD": 5.490187598532168,
+      "MAX_ABS_DIFF": 2.7755575615628914e-17,
+      "MAX_REL_DIFF": 2.060383613603848e-16,
+      "PASSED": true,
+      "DETAIL": "50 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ba_ranking",
+      "COLUMN": "MAPE",
+      "SNOWFLAKE": 2.48442963720764,
+      "GOLD": 2.4844296372076187,
+      "MAX_ABS_DIFF": 4.468647674116255e-15,
+      "MAX_REL_DIFF": 4.509986116788047e-14,
+      "PASSED": true,
+      "DETAIL": "50 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ba_ranking",
+      "COLUMN": "BIAS_PCT",
+      "SNOWFLAKE": 0.16048218055867758,
+      "GOLD": 0.16048218055867758,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "50 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_by_regime",
+      "COLUMN": "(keys)",
+      "SNOWFLAKE": 26,
+      "GOLD": 26,
+      "MAX_ABS_DIFF": 0,
+      "MAX_REL_DIFF": null,
+      "PASSED": true,
+      "DETAIL": "26 keys match"
+    },
+    {
+      "CHECK": "q1_by_regime",
+      "COLUMN": "N_HOURS",
+      "SNOWFLAKE": 4437257.0,
+      "GOLD": 4437257.0,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "26 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_by_regime",
+      "COLUMN": "MEDIAN_APE",
+      "SNOWFLAKE": 0.8226084510483975,
+      "GOLD": 0.8226084510483975,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "26 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_by_regime",
+      "COLUMN": "P90_APE",
+      "SNOWFLAKE": 2.837421743386155,
+      "GOLD": 2.837421743386155,
+      "MAX_ABS_DIFF": 1.3877787807814457e-17,
+      "MAX_REL_DIFF": 1.264420666934206e-16,
+      "PASSED": true,
+      "DETAIL": "26 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_by_regime",
+      "COLUMN": "SHARE_OF_HOURS",
+      "SNOWFLAKE": 3.999998,
+      "GOLD": 3.9999999999999996,
+      "MAX_ABS_DIFF": 4.921002356716997e-07,
+      "MAX_REL_DIFF": 0.0023916666666665754,
+      "PASSED": true,
+      "DETAIL": "26 rows, tolerance 1e-6 abs"
+    },
+    {
+      "CHECK": "q1_ny_zones",
+      "COLUMN": "(keys)",
+      "SNOWFLAKE": 11,
+      "GOLD": 11,
+      "MAX_ABS_DIFF": 0,
+      "MAX_REL_DIFF": null,
+      "PASSED": true,
+      "DETAIL": "11 keys match"
+    },
+    {
+      "CHECK": "q1_ny_zones",
+      "COLUMN": "N_HOURS",
+      "SNOWFLAKE": 1082715.0,
+      "GOLD": 1082715.0,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ny_zones",
+      "COLUMN": "MAPE",
+      "SNOWFLAKE": 0.5603409160931817,
+      "GOLD": 0.5603409160931815,
+      "MAX_ABS_DIFF": 5.551115123125783e-16,
+      "MAX_REL_DIFF": 1.0075410396673557e-14,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ny_zones",
+      "COLUMN": "MEDIAN_APE",
+      "SNOWFLAKE": 0.4903006630703695,
+      "GOLD": 0.4903006630703695,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ny_zones",
+      "COLUMN": "P90_APE",
+      "SNOWFLAKE": 1.068751672735822,
+      "GOLD": 1.068751672735822,
+      "MAX_ABS_DIFF": 1.3877787807814457e-17,
+      "MAX_REL_DIFF": 1.3554856130709585e-16,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ny_zones",
+      "COLUMN": "BIAS_PCT",
+      "SNOWFLAKE": -0.3713572923817034,
+      "GOLD": -0.37135729238170334,
+      "MAX_ABS_DIFF": 7.077671781985373e-16,
+      "MAX_REL_DIFF": 5.247356991020493e-14,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ny_zones",
+      "COLUMN": "SYSTEM_MAPE_EIA",
+      "SNOWFLAKE": 0.31192149872237634,
+      "GOLD": 0.3119214987223782,
+      "MAX_ABS_DIFF": 3.226585665316861e-16,
+      "MAX_REL_DIFF": 1.1377278413899786e-14,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ny_zones",
+      "COLUMN": "SYSTEM_MAPE_ZONESUM",
+      "SNOWFLAKE": 0.33137320299448264,
+      "GOLD": 0.3313732029944828,
+      "MAX_ABS_DIFF": 1.700029006457271e-16,
+      "MAX_REL_DIFF": 5.6409818873555245e-15,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q1_ny_zones",
+      "COLUMN": "RATIO_TO_SYSTEM",
+      "SNOWFLAKE": 19.76264057463339,
+      "GOLD": 19.762640574633263,
+      "MAX_ABS_DIFF": 5.773159728050814e-14,
+      "MAX_REL_DIFF": 1.2574045723124811e-14,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_temp_bins",
+      "COLUMN": "(keys)",
+      "SNOWFLAKE": 6,
+      "GOLD": 6,
+      "MAX_ABS_DIFF": 0,
+      "MAX_REL_DIFF": null,
+      "PASSED": true,
+      "DETAIL": "6 keys match"
+    },
+    {
+      "CHECK": "q2_temp_bins",
+      "COLUMN": "N_HOURS",
+      "SNOWFLAKE": 1320749.0,
+      "GOLD": 1320749.0,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "6 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_temp_bins",
+      "COLUMN": "MEAN_ABS_TEMP_ERR_F",
+      "SNOWFLAKE": 28.779948473860745,
+      "GOLD": 28.779948473860532,
+      "MAX_ABS_DIFF": 1.1235457009206584e-13,
+      "MAX_REL_DIFF": 3.910262246679241e-14,
+      "PASSED": true,
+      "DETAIL": "6 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_temp_bins",
+      "COLUMN": "MEAN_APE",
+      "SNOWFLAKE": 0.28374105059776683,
+      "GOLD": 0.28374105059776145,
+      "MAX_ABS_DIFF": 2.0816681711721685e-15,
+      "MAX_REL_DIFF": 4.701838103738129e-14,
+      "PASSED": true,
+      "DETAIL": "6 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_temp_bins",
+      "COLUMN": "MEDIAN_APE",
+      "SNOWFLAKE": 0.17953157015284035,
+      "GOLD": 0.17953157015284035,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "6 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_temp_bins",
+      "COLUMN": "P90_APE",
+      "SNOWFLAKE": 0.6488820509351831,
+      "GOLD": 0.6488820509351831,
+      "MAX_ABS_DIFF": 1.3877787807814457e-17,
+      "MAX_REL_DIFF": 1.2331904332315626e-16,
+      "PASSED": true,
+      "DETAIL": "6 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_temp_bins",
+      "COLUMN": "SHARE_OF_HOURS",
+      "SNOWFLAKE": 0.999999,
+      "GOLD": 1.0,
+      "MAX_ABS_DIFF": 4.630016755616251e-07,
+      "MAX_REL_DIFF": 4.208103601592548e-05,
+      "PASSED": true,
+      "DETAIL": "6 rows, tolerance 1e-6 abs"
+    },
+    {
+      "CHECK": "q2_temp_bins",
+      "COLUMN": "LIFT_VS_FIRST_BIN",
+      "SNOWFLAKE": 6.547757290622307,
+      "GOLD": 6.547757290622315,
+      "MAX_ABS_DIFF": 2.842170943040401e-14,
+      "MAX_REL_DIFF": 2.6949311826698226e-14,
+      "PASSED": true,
+      "DETAIL": "6 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "(keys)",
+      "SNOWFLAKE": 48,
+      "GOLD": 48,
+      "MAX_ABS_DIFF": 0,
+      "MAX_REL_DIFF": null,
+      "PASSED": true,
+      "DETAIL": "48 keys match"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "N_HOURS",
+      "SNOWFLAKE": 1320749.0,
+      "GOLD": 1320749.0,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "MEAN_ABS_TEMP_ERR_F",
+      "SNOWFLAKE": 119.8975252972179,
+      "GOLD": 119.89752529721773,
+      "MAX_ABS_DIFF": 3.6415315207705135e-14,
+      "MAX_REL_DIFF": 1.499847041449305e-14,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "MAPE",
+      "SNOWFLAKE": 2.3169636093817765,
+      "GOLD": 2.316963609381772,
+      "MAX_ABS_DIFF": 1.2906342661267445e-15,
+      "MAX_REL_DIFF": 1.9777712412475015e-14,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "SLOPE_ABS_PER_F",
+      "SNOWFLAKE": 0.0025200744461010595,
+      "GOLD": 0.0025200744461009537,
+      "MAX_ABS_DIFF": 6.028164079019405e-17,
+      "MAX_REL_DIFF": 1.1134323015948615e-13,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "R2_ABS",
+      "SNOWFLAKE": 0.19627076210317645,
+      "GOLD": 0.1962707621031765,
+      "MAX_ABS_DIFF": 2.688821387764051e-16,
+      "MAX_REL_DIFF": 2.0524146033900216e-13,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "CORR_ABS",
+      "SNOWFLAKE": 0.8337891408367528,
+      "GOLD": 0.8337891408367497,
+      "MAX_ABS_DIFF": 1.4224732503009818e-15,
+      "MAX_REL_DIFF": 1.0258986743734509e-13,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "SLOPE_SIGNED_PER_F",
+      "SNOWFLAKE": 0.0232950796649869,
+      "GOLD": 0.023295079664986944,
+      "MAX_ABS_DIFF": 8.565197162635485e-17,
+      "MAX_REL_DIFF": 1.1245513647112849e-12,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "R2_SIGNED",
+      "SNOWFLAKE": 0.24625064554087686,
+      "GOLD": 0.24625064554087603,
+      "MAX_ABS_DIFF": 5.342948306008566e-16,
+      "MAX_REL_DIFF": 2.2708691319137104e-12,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_ba_regression",
+      "COLUMN": "CORR_SIGNED",
+      "SNOWFLAKE": 1.2551615235853986,
+      "GOLD": 1.2551615235853997,
+      "MAX_ABS_DIFF": 2.563921297493721e-15,
+      "MAX_REL_DIFF": 1.1354589825610998e-12,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_miss_hours",
+      "COLUMN": "(keys)",
+      "SNOWFLAKE": 48,
+      "GOLD": 48,
+      "MAX_ABS_DIFF": 0,
+      "MAX_REL_DIFF": null,
+      "PASSED": true,
+      "DETAIL": "48 keys match"
+    },
+    {
+      "CHECK": "q2_miss_hours",
+      "COLUMN": "N_HOURS",
+      "SNOWFLAKE": 1309830.0,
+      "GOLD": 1309830.0,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_miss_hours",
+      "COLUMN": "N_MISS",
+      "SNOWFLAKE": 129980.0,
+      "GOLD": 129980.0,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_miss_hours",
+      "COLUMN": "MISS_RATE",
+      "SNOWFLAKE": 4.891021,
+      "GOLD": 4.891023616765911,
+      "MAX_ABS_DIFF": 4.998754581375664e-07,
+      "MAX_REL_DIFF": 4.9242187500012994e-05,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-6 abs"
+    },
+    {
+      "CHECK": "q2_miss_hours",
+      "COLUMN": "MEAN_ABS_TEMP_ERR_MISS",
+      "SNOWFLAKE": 125.4038343688083,
+      "GOLD": 125.4038343688083,
+      "MAX_ABS_DIFF": 1.2434497875801753e-14,
+      "MAX_REL_DIFF": 5.1701539905373664e-15,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_miss_hours",
+      "COLUMN": "MEAN_ABS_TEMP_ERR_NORMAL",
+      "SNOWFLAKE": 119.6758449656745,
+      "GOLD": 119.67584496567432,
+      "MAX_ABS_DIFF": 3.064215547965432e-14,
+      "MAX_REL_DIFF": 1.3551363095691012e-14,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_miss_hours",
+      "COLUMN": "TEMP_ERR_LIFT",
+      "SNOWFLAKE": 50.46829665374793,
+      "GOLD": 50.46829665374801,
+      "MAX_ABS_DIFF": 1.9761969838327786e-14,
+      "MAX_REL_DIFF": 1.8579832229088353e-14,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q2_miss_hours",
+      "COLUMN": "SHARE_BIG_TEMP_ERR_MISS",
+      "SNOWFLAKE": 10.303529999999999,
+      "GOLD": 10.30352992559852,
+      "MAX_ABS_DIFF": 4.999999999866223e-07,
+      "MAX_REL_DIFF": 3.7082066869111057e-06,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-6 abs"
+    },
+    {
+      "CHECK": "q2_miss_hours",
+      "COLUMN": "SHARE_BIG_TEMP_ERR_NORMAL",
+      "SNOWFLAKE": 9.492184,
+      "GOLD": 9.492184016779145,
+      "MAX_ABS_DIFF": 4.928229665190909e-07,
+      "MAX_REL_DIFF": 4.15642458102963e-06,
+      "PASSED": true,
+      "DETAIL": "48 rows, tolerance 1e-6 abs"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "(keys)",
+      "SNOWFLAKE": 11,
+      "GOLD": 11,
+      "MAX_ABS_DIFF": 0,
+      "MAX_REL_DIFF": null,
+      "PASSED": true,
+      "DETAIL": "11 keys match"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "MISS_THRESHOLD_APE",
+      "SNOWFLAKE": 1.0686395241862232,
+      "GOLD": 1.0686395241862232,
+      "MAX_ABS_DIFF": 2.7755575615628914e-17,
+      "MAX_REL_DIFF": 2.1219102980662763e-16,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "N_MISS_HOURS",
+      "SNOWFLAKE": 108592.0,
+      "GOLD": 108592.0,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "N_NORMAL_HOURS",
+      "SNOWFLAKE": 977296.0,
+      "GOLD": 977296.0,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "AVG_GAP_MISS",
+      "SNOWFLAKE": 41.12102334460805,
+      "GOLD": 41.12102334460807,
+      "MAX_ABS_DIFF": 7.105427357601002e-15,
+      "MAX_REL_DIFF": 1.7212617210266401e-15,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "AVG_GAP_NORMAL",
+      "SNOWFLAKE": -8.287698914947061,
+      "GOLD": -8.287698914947063,
+      "MAX_ABS_DIFF": 1.2212453270876722e-15,
+      "MAX_REL_DIFF": 3.866534477207497e-15,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "AVG_ABS_GAP_MISS",
+      "SNOWFLAKE": 172.16666654254502,
+      "GOLD": 172.16666654254504,
+      "MAX_ABS_DIFF": 2.1316282072803006e-14,
+      "MAX_REL_DIFF": 9.796128173783961e-16,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "AVG_ABS_GAP_NORMAL",
+      "SNOWFLAKE": 126.75296844116302,
+      "GOLD": 126.75296844116302,
+      "MAX_ABS_DIFF": 6.394884621840902e-14,
+      "MAX_REL_DIFF": 6.55311643537652e-15,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "AVG_GAP_UNDER_MISS",
+      "SNOWFLAKE": 91.5212728091836,
+      "GOLD": 91.5212728091836,
+      "MAX_ABS_DIFF": 7.105427357601002e-15,
+      "MAX_REL_DIFF": 1.5792897219628044e-15,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "AVG_GAP_OVER_MISS",
+      "SNOWFLAKE": -93.08617869441689,
+      "GOLD": -93.08617869441687,
+      "MAX_ABS_DIFF": 5.329070518200751e-15,
+      "MAX_REL_DIFF": 6.751354791318593e-16,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "COST_USD_MISS",
+      "SNOWFLAKE": 400947024.0458936,
+      "GOLD": 400947024.0458937,
+      "MAX_ABS_DIFF": 7.450580596923828e-08,
+      "MAX_REL_DIFF": 1.5930432351394988e-15,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "COST_USD_NORMAL",
+      "SNOWFLAKE": 714542624.4624839,
+      "GOLD": 714542624.4624839,
+      "MAX_ABS_DIFF": 3.427267074584961e-07,
+      "MAX_REL_DIFF": 3.571846376882179e-15,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "COST_PER_MISS_HOUR",
+      "SNOWFLAKE": 40611.02502254909,
+      "GOLD": 40611.025022549096,
+      "MAX_ABS_DIFF": 7.275957614183426e-12,
+      "MAX_REL_DIFF": 1.476425098672894e-15,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q3_zone_cost",
+      "COLUMN": "COST_PER_NORMAL_HOUR",
+      "SNOWFLAKE": 8042.2057218713335,
+      "GOLD": 8042.205721871333,
+      "MAX_ABS_DIFF": 3.865352482534945e-12,
+      "MAX_REL_DIFF": 3.559865543796808e-15,
+      "PASSED": true,
+      "DETAIL": "11 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q4_alerts_final",
+      "COLUMN": "(keys)",
+      "SNOWFLAKE": 173,
+      "GOLD": 173,
+      "MAX_ABS_DIFF": 0,
+      "MAX_REL_DIFF": null,
+      "PASSED": true,
+      "DETAIL": "173 keys match"
+    },
+    {
+      "CHECK": "q4_alerts_final",
+      "COLUMN": "ABS_PCT_ERROR",
+      "SNOWFLAKE": 29.08299436068122,
+      "GOLD": 29.08299436068122,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "173 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q4_alerts_final",
+      "COLUMN": "NORM_P90",
+      "SNOWFLAKE": 17.97041492446283,
+      "GOLD": 17.97041492446283,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "173 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q4_alerts_final",
+      "COLUMN": "RATIO",
+      "SNOWFLAKE": 278.3683555707216,
+      "GOLD": 278.3683555707216,
+      "MAX_ABS_DIFF": 0.0,
+      "MAX_REL_DIFF": 0.0,
+      "PASSED": true,
+      "DETAIL": "173 rows, tolerance 1e-9 rel"
+    },
+    {
+      "CHECK": "q4_alerts_final",
+      "COLUMN": "tiers (alert >= 1.5x norm)",
+      "SNOWFLAKE": 80,
+      "GOLD": 80,
+      "MAX_ABS_DIFF": 0,
+      "MAX_REL_DIFF": null,
+      "PASSED": true,
+      "DETAIL": "alert/elevated Snowflake 80/93, Gold 80/93"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "DW.DIM_BA": {
+    "rows": 87
+  },
+  "DW.DIM_NYISO_ZONE": {
+    "rows": 12
+  },
+  "DW.DIM_PRICE_NODE": {
+    "rows": 780
+  },
+  "DW.DIM_WEATHER_POINT": {
+    "rows": 121
+  },
+  "DW.BRIDGE_BA_WEATHER": {
+    "rows": 250
+  },
+  "DW.DIM_DATE": {
+    "rows": 8400
+  },
+  "DW.DIM_HOUR": {
+    "rows": 24
+  },
+  "DW.DIM_TEMP_REGIME": {
+    "rows": 7
+  },
+  "DW.FACT_BA_HOUR": {
+    "rows": 6348644,
+    "last_loaded_at": "2026-11-26 20:25:23.652000"
+  },
+  "DW.FACT_NYISO_ZONE_HOUR": {
+    "rows": 1186452,
+    "last_loaded_at": "2026-11-26 20:25:31.790000"
+  },
+  "DW.FACT_NODE_PRICE_HOUR": {
+    "rows": 18447340,
+    "last_loaded_at": "2026-11-26 20:25:42.175000"
+  },
+  "DW.FACT_LIVE_ALERT": {
+    "rows": 589,
+    "last_loaded_at": "2026-11-26 20:26:00.855000"
+  },
+  "DW.FACT_STREAM_BATCH": {
+    "rows": 219,
+    "last_loaded_at": "2026-11-26 20:26:08.491000"
+  },
+  "DW.BA_ERROR_NORM": {
+    "rows": 76884
+  },
+  "DW.BA_QUALITY": {
+    "rows": 55
+  },
+  "OPS.LOAD_LOG": {
+    "rows": 886
+  },
+  "OPS.RECONCILIATION": {
+    "rows": 1061
+  }
+}

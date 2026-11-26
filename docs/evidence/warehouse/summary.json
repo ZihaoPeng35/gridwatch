@@ -1,0 +1,273 @@
+{
+  "generated_utc": "2026-11-26T20:27:40+00:00",
+  "role": "GRIDWATCH_RO",
+  "warehouse": "GRIDWATCH_WH",
+  "queries": [
+    {
+      "query": "q1_ba_ranking",
+      "title": "BA ranking by median / p90 abs % error",
+      "params": {
+        "start_date": "2015-07-01",
+        "end_date": "2026-12-31",
+        "season": null,
+        "local_hour": null,
+        "regime_key": null,
+        "min_hours": 500
+      },
+      "rows": 50,
+      "columns": 12,
+      "seconds": 0.94
+    },
+    {
+      "query": "q1_heatmap",
+      "title": "Median abs % error by season x local hour",
+      "params": {
+        "start_date": "2015-07-01",
+        "end_date": "2026-12-31",
+        "regime_key": null,
+        "ba_code": null
+      },
+      "rows": 96,
+      "columns": 7,
+      "seconds": 0.66
+    },
+    {
+      "query": "q1_by_regime",
+      "title": "Error by temperature regime x season",
+      "params": {
+        "start_date": "2015-07-01",
+        "end_date": "2026-12-31",
+        "ba_code": null
+      },
+      "rows": 26,
+      "columns": 7,
+      "seconds": 0.94
+    },
+    {
+      "query": "q1_rolling",
+      "title": "Rolling 30-day and 12-month MAPE for one BA",
+      "params": {
+        "ba_code": "NYIS",
+        "start_date": "2015-07-01",
+        "end_date": "2026-12-31"
+      },
+      "rows": 4202,
+      "columns": 5,
+      "seconds": 1.28
+    },
+    {
+      "query": "q1_ny_zones",
+      "title": "NYISO zones vs NYISO system (EIA NYIS)",
+      "params": {
+        "start_date": "2015-07-01",
+        "end_date": "2026-12-31"
+      },
+      "rows": 11,
+      "columns": 10,
+      "seconds": 0.88
+    },
+    {
+      "query": "q2_temp_bins",
+      "title": "Load miss by size of the temperature-forecast miss",
+      "params": {
+        "start_date": "2021-01-01",
+        "end_date": "2026-12-31",
+        "ba_code": null,
+        "season": null
+      },
+      "rows": 6,
+      "columns": 9,
+      "seconds": 0.97
+    },
+    {
+      "query": "q2_ba_regression",
+      "title": "Per-BA regression of load miss on temperature miss",
+      "params": {
+        "start_date": "2021-01-01",
+        "end_date": "2026-12-31",
+        "season": null,
+        "min_hours": 500
+      },
+      "rows": 48,
+      "columns": 12,
+      "seconds": 0.92
+    },
+    {
+      "query": "q2_miss_hours",
+      "title": "Miss hours (above p90 norm) vs temperature error",
+      "params": {
+        "start_date": "2021-01-01",
+        "end_date": "2026-12-31",
+        "big_temp_err_f": 4.0,
+        "min_hours": 500
+      },
+      "rows": 48,
+      "columns": 11,
+      "seconds": 1.0
+    },
+    {
+      "query": "q3_zone_cost",
+      "title": "DA vs RT price gap in miss hours, by NYISO zone",
+      "params": {
+        "start_date": "2015-07-01",
+        "end_date": "2026-12-31"
+      },
+      "rows": 11,
+      "columns": 14,
+      "seconds": 0.41
+    },
+    {
+      "query": "q3_node_cost",
+      "title": "Price nodes that move most in NY miss hours",
+      "params": {
+        "start_date": "2015-07-01",
+        "end_date": "2026-12-31",
+        "limit_nodes": 25
+      },
+      "rows": 25,
+      "columns": 9,
+      "seconds": 1.89
+    },
+    {
+      "query": "q4_live",
+      "title": "Last hours: actual vs forecast vs norm",
+      "params": {
+        "hours": 48,
+        "entity_type": null,
+        "alert_ratio": 1.5
+      },
+      "rows": 2541,
+      "columns": 17,
+      "seconds": 1.92
+    },
+    {
+      "query": "q4_alerts",
+      "title": "Live alerts and elevated hours",
+      "params": {
+        "hours": 48,
+        "alert_ratio": 1.5
+      },
+      "rows": 416,
+      "columns": 14,
+      "seconds": 0.48
+    },
+    {
+      "query": "overview_kpis",
+      "title": "Headline numbers",
+      "params": {
+        "alert_ratio": 1.5
+      },
+      "rows": 1,
+      "columns": 11,
+      "seconds": 0.62
+    },
+    {
+      "query": "overview_by_year",
+      "title": "Error by year",
+      "params": {},
+      "rows": 12,
+      "columns": 6,
+      "seconds": 0.41
+    },
+    {
+      "query": "list_bas",
+      "title": "Balancing authorities",
+      "params": {},
+      "rows": 72,
+      "columns": 11,
+      "seconds": 0.34
+    },
+    {
+      "query": "ba_profile",
+      "title": "One BA by season",
+      "params": {
+        "ba_code": "NYIS"
+      },
+      "rows": 5,
+      "columns": 11,
+      "seconds": 0.38
+    },
+    {
+      "query": "check_rows_per_year",
+      "title": "Rows per year vs possible",
+      "params": {},
+      "rows": 24,
+      "columns": 8,
+      "seconds": 0.88
+    },
+    {
+      "query": "check_null_shares",
+      "title": "Null and flag shares",
+      "params": {},
+      "rows": 11,
+      "columns": 5,
+      "seconds": 0.3
+    },
+    {
+      "query": "check_region_day_sum",
+      "title": "Demand per region-day vs expected hours and the week before",
+      "params": {
+        "check_date": null
+      },
+      "rows": 91,
+      "columns": 11,
+      "seconds": 0.39
+    },
+    {
+      "query": "check_eia_vs_nyiso_day",
+      "title": "EIA NYIS vs sum of NYISO zones, per day",
+      "params": {
+        "start_date": null,
+        "end_date": null
+      },
+      "rows": 10,
+      "columns": 8,
+      "seconds": 0.45
+    },
+    {
+      "query": "check_example_hour",
+      "title": "One hand-checkable hour",
+      "params": {
+        "ba_code": "NYIS",
+        "hour_start_utc": null
+      },
+      "rows": 1,
+      "columns": 24,
+      "seconds": 0.55
+    },
+    {
+      "query": "check_temp_sources",
+      "title": "Station vs ERA5 temperature, per BA",
+      "params": {},
+      "rows": 55,
+      "columns": 10,
+      "seconds": 0.36
+    },
+    {
+      "query": "check_key_uniqueness",
+      "title": "Keys and SCD2 joins",
+      "params": {},
+      "rows": 11,
+      "columns": 3,
+      "seconds": 0.95
+    },
+    {
+      "query": "check_reconciliation",
+      "title": "Source vs warehouse (stage 3)",
+      "params": {},
+      "rows": 112,
+      "columns": 8,
+      "seconds": 0.36
+    },
+    {
+      "query": "check_stream_batches",
+      "title": "Stream micro-batches per hour",
+      "params": {
+        "hours": 48
+      },
+      "rows": 66,
+      "columns": 9,
+      "seconds": 0.45
+    }
+  ]
+}

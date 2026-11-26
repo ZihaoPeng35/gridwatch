@@ -1,0 +1,12 @@
+CHECK_NAME,VALUE,EXPECTED
+BA codes with != 1 IS_LATEST DIM_BA row,0,0
+IS_LATEST DIM_BA rows that are not the newest version,0,0
+BA codes with > 1 IS_CURRENT DIM_BA row,0,0
+Overlapping DIM_BA versions,0,0
+"Duplicate FACT_BA_HOUR keys (BA_CODE, hour)",0,0
+Fact rows lost or multiplied by the latest-version join,0,0
+Fact hours on a DIM_BA version not valid at that hour,0,0
+Fact hours on the unknown BA (BA_SK = -1),0,0
+Regional totals in FACT_BA_HOUR,0,0
+"Duplicate FACT_NYISO_ZONE_HOUR keys (ZONE, hour)",0,0
+DIM_TEMP_REGIME rows != 7 or bands not contiguous,0,0

@@ -80,8 +80,23 @@ the Snowflake CLI, and Python 3.11. Copy `tools/gcp/config.local.example.ps1` to
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\gcp\status.ps1        # health, last 24 h
 .venv\Scripts\python.exe tools\dbsql.py "SELECT * FROM workspace.gridwatch_ops.stream_batches ORDER BY processed_utc DESC LIMIT 20"
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\gcp\export_evidence.ps1   # before teardown
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\gcp\99_teardown.ps1       # pause all (-Delete removes)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\gcp\99_teardown.ps1 -DryRun          # what pausing changes
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\gcp\99_teardown.ps1                  # pause GCP, Databricks, Snowflake
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\gcp\99_teardown.ps1 -Delete -DryRun  # list what -Delete removes
 ```
+
+## Proving the numbers
+
+Three checks, each with its output in [`docs/evidence/`](docs/evidence/README.md):
+
+| Check | Question it answers | Command | Last result |
+|---|---|---|---|
+| Reconciliation | Did every row Databricks exported reach Snowflake unchanged (rows, key range, sums, revisions)? | `python tools/reconcile.py` | 159/159 (Nov 26) |
+| Numbers check | Do the Q1–Q4 answers agree when recomputed on Databricks Gold with independent Spark SQL? | `python tools/check_numbers.py` | 66/66 (Nov 26) |
+| Key and SCD2 checks | One row per key, one current or latest version per BA, no fact without a dimension? | app page "Data checks", `app/sql/checks/key_uniqueness.sql` | 11/11 (`docs/evidence/warehouse/queries/`) |
+
+Before teardown, also export the query outputs and lake counts:
+`python tools/export_warehouse_evidence.py` and `python tools/export_lake_evidence.py`.
 
 CI (`.github/workflows/ci.yml`) runs ruff and pytest on every push. After CI passes on `main`,
 `deploy.yml` builds the image with Cloud Build and points every Cloud Run job at it.

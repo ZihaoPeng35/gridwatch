@@ -1,0 +1,142 @@
+[
+  {
+    "TABLE_NAME": "ba_error_norm",
+    "STATUS": "ERROR",
+    "N_LOADS": 2,
+    "N_RUNS": 0,
+    "ROWS_LOADED": null,
+    "ROWS_MERGED": null,
+    "FIRST_LOAD": "2026-11-25 23:28:20.274000",
+    "LAST_LOAD": "2026-11-25 23:28:47.898000"
+  },
+  {
+    "TABLE_NAME": "ba_error_norm",
+    "STATUS": "MERGED",
+    "N_LOADS": 7,
+    "N_RUNS": 3,
+    "ROWS_LOADED": 170000,
+    "ROWS_MERGED": 170000,
+    "FIRST_LOAD": "2026-11-25 22:25:51.952000",
+    "LAST_LOAD": "2026-11-26 03:28:08.824000"
+  },
+  {
+    "TABLE_NAME": "ba_hour",
+    "STATUS": "MERGED",
+    "N_LOADS": 200,
+    "N_RUNS": 104,
+    "ROWS_LOADED": 25807916,
+    "ROWS_MERGED": 19158365,
+    "FIRST_LOAD": "2026-11-25 20:21:04.357000",
+    "LAST_LOAD": "2026-11-26 20:25:24.894000"
+  },
+  {
+    "TABLE_NAME": "ba_quality",
+    "STATUS": "MERGED",
+    "N_LOADS": 3,
+    "N_RUNS": 3,
+    "ROWS_LOADED": 165,
+    "ROWS_MERGED": 165,
+    "FIRST_LOAD": "2026-11-25 22:25:58.268000",
+    "LAST_LOAD": "2026-11-26 03:28:15.587000"
+  },
+  {
+    "TABLE_NAME": "ba_weather_weight",
+    "STATUS": "MERGED",
+    "N_LOADS": 1,
+    "N_RUNS": 0,
+    "ROWS_LOADED": 250,
+    "ROWS_MERGED": 250,
+    "FIRST_LOAD": "2026-11-25 20:20:33.440000",
+    "LAST_LOAD": "2026-11-25 20:20:33.440000"
+  },
+  {
+    "TABLE_NAME": "balancing_authority",
+    "STATUS": "MERGED",
+    "N_LOADS": 1,
+    "N_RUNS": 0,
+    "ROWS_LOADED": 86,
+    "ROWS_MERGED": 86,
+    "FIRST_LOAD": "2026-11-25 20:20:33.440000",
+    "LAST_LOAD": "2026-11-25 20:20:33.440000"
+  },
+  {
+    "TABLE_NAME": "live_alerts",
+    "STATUS": "CLEARED",
+    "N_LOADS": 18,
+    "N_RUNS": 18,
+    "ROWS_LOADED": 0,
+    "ROWS_MERGED": 53,
+    "FIRST_LOAD": "2026-11-26 00:11:32.982000",
+    "LAST_LOAD": "2026-11-26 20:26:02.704000"
+  },
+  {
+    "TABLE_NAME": "live_alerts",
+    "STATUS": "MERGED",
+    "N_LOADS": 92,
+    "N_RUNS": 90,
+    "ROWS_LOADED": 39493,
+    "ROWS_MERGED": 11931,
+    "FIRST_LOAD": "2026-11-25 22:10:51.619000",
+    "LAST_LOAD": "2026-11-26 20:26:01.762000"
+  },
+  {
+    "TABLE_NAME": "node_price_hour",
+    "STATUS": "MERGED",
+    "N_LOADS": 246,
+    "N_RUNS": 94,
+    "ROWS_LOADED": 77789433,
+    "ROWS_MERGED": 56465442,
+    "FIRST_LOAD": "2026-11-25 22:10:21.213000",
+    "LAST_LOAD": "2026-11-26 20:25:43.940000"
+  },
+  {
+    "TABLE_NAME": "nyiso_zone",
+    "STATUS": "MERGED",
+    "N_LOADS": 1,
+    "N_RUNS": 0,
+    "ROWS_LOADED": 11,
+    "ROWS_MERGED": 11,
+    "FIRST_LOAD": "2026-11-25 20:20:33.440000",
+    "LAST_LOAD": "2026-11-25 20:20:33.440000"
+  },
+  {
+    "TABLE_NAME": "nyiso_zone_hour",
+    "STATUS": "MERGED",
+    "N_LOADS": 146,
+    "N_RUNS": 104,
+    "ROWS_LOADED": 4832268,
+    "ROWS_MERGED": 3582336,
+    "FIRST_LOAD": "2026-11-25 20:21:12.364000",
+    "LAST_LOAD": "2026-11-26 20:25:33.132000"
+  },
+  {
+    "TABLE_NAME": "price_node",
+    "STATUS": "MERGED",
+    "N_LOADS": 1,
+    "N_RUNS": 0,
+    "ROWS_LOADED": 779,
+    "ROWS_MERGED": 779,
+    "FIRST_LOAD": "2026-11-25 22:21:35.445000",
+    "LAST_LOAD": "2026-11-25 22:21:35.445000"
+  },
+  {
+    "TABLE_NAME": "stream_batches",
+    "STATUS": "MERGED",
+    "N_LOADS": 166,
+    "N_RUNS": 79,
+    "ROWS_LOADED": 219,
+    "ROWS_MERGED": 219,
+    "FIRST_LOAD": "2026-11-26 00:45:47.321000",
+    "LAST_LOAD": "2026-11-26 20:26:09.482000"
+  },
+  {
+    "TABLE_NAME": "weather_point",
+    "STATUS": "MERGED",
+    "N_LOADS": 2,
+    "N_RUNS": 0,
+    "ROWS_LOADED": 240,
+    "ROWS_MERGED": 121,
+    "FIRST_LOAD": "2026-11-25 20:20:33.440000",
+    "LAST_LOAD": "2026-11-25 22:21:35.445000"
+  }
+]

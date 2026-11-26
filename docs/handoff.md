@@ -32,7 +32,11 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
 
 ### 2. Findings storyline for Q1–Q4 (stage 4 owner)
 
-- **Q1:** run the Q1 pages and pick 3 findings, for example which BAs miss most, which seasons and hours, and how zones compare with the NYISO system.
+- **Q1:** run the Q1 pages and pick 3 findings. Candidates, from the exported query results (`docs/evidence/warehouse/queries/`, data to Nov 26):
+  - **Size matters:** the big ISOs miss least (ERCOT median APE 1.8 %, ISO-NE 1.7 %, MISO 2.5 %); small BAs miss most (OVEC 14.3 %, SPA 10.9 %, WALC 6.9 %). The median BA misses by 2.9 %.
+  - **A U-shape in temperature:** median APE is 2.6 % at 35–50 °F, 3.7 % below 20 °F and 3.9 % at 90 °F or more. Extreme weather makes forecasts miss about 50 % more.
+  - **Worst hours:** summer 6 pm local and winter 1–2 pm (median 3.4 %).
+  - **New York:** every zone but NYC misses more than the NYISO system as a whole (MAPE 2.8 %), because zone errors partly cancel in the sum. Mohawk Valley is worst at 13.1 % (4.6×). NYC is the only zone below the system, at 2.4 %.
 - **Q2:** use the temperature-error bins and the regression page. This covers 2023-07 onward, where weather data exists.
   The forecast temperature error is measured against ERA5 (grid vs grid). With the complete weather
   (Nov 26, all 120 points), the numbers tell this story:
@@ -40,12 +44,15 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
   - **Regression:** per BA, R² is at most 1 %. The weather miss explains little of an ordinary hour; it drives the tail.
   - **Miss hours:** in 65 % of BAs, miss hours carry larger temperature errors than normal hours (median lift 1.06). The strongest are AECI 1.29, SC 1.22, DUK 1.20 and ERCO 1.19.
 - **Q3:** use the zone-level page for the DA vs RT gap and the cost of miss hours. Node level is optional (2024+).
+  - **The gap:** in New York City miss hours, real-time prices run $6.64/MWh above day-ahead on average; in normal hours they run $0.61 below.
+  - **The cost proxy:** mis-forecast MW × the price gap comes to about $10,800 per miss hour vs $1,500 per normal hour (7×). Long Island is similar.
 - **Q4:** take a screenshot of the live panel during the recording window. It has two tiers:
   - **Elevated:** above the p90 norm for the same month, hour and temperature regime. About 1 in 6 BA-hours.
   - **Alert:** 1.5× the norm or more. About 1 in 13 BA-hours.
 
   The threshold is `ALERT_RATIO` in `app/queries.py`.
 - **Check:** every number in the deck has an "SQL behind this" query in the app, or a file in `docs/evidence/`.
+  All Q1–Q4 query results were also recomputed on Databricks Gold with independent Spark SQL, and all 66 comparisons match (`docs/evidence/numbers/`, `tools/check_numbers.py`). Re-run it after any SQL change.
 
 ### 3. Streamlit polish (stage 4 owner)
 
@@ -88,7 +95,7 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
 
 ## Recording day (Dec 5) checklist
 
-1. Run `tools\gcp\status.ps1`: all schedulers ENABLED, 0 failed executions.
+1. Sign in to gcloud if needed (`gcloud auth login`; the scripts stop early when it has expired). Then run `tools\gcp\status.ps1`: all schedulers ENABLED, 0 failed executions.
 2. Set the Snowflake task to every 15 minutes:
    ```
    python -m models.snowflake.deploy apply --files 05 --var "TASK_SCHEDULE=15 MINUTE"
@@ -96,11 +103,13 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
    Then run `ALTER TASK GRIDWATCH.OPS.LOAD_ALL_TASK RESUME`.
 3. Start Cloud SQL: `gcloud sql instances patch gridwatch-ref --activation-policy=ALWAYS`.
 4. Record the demo.
-5. Export the evidence:
-   - `tools\gcp\export_evidence.ps1`
+5. Export the evidence (what each one proves: `docs/evidence/README.md`):
+   - `tools\gcp\export_evidence.ps1 -Freshness 30d`, then `$env:GRIDWATCH_EVIDENCE_DIR = 'final'; python tools/summarize_stream_evidence.py` (PowerShell)
    - `python tools/export_lake_evidence.py`
+   - `python tools/export_warehouse_evidence.py`
    - `python tools/reconcile.py`
+   - `python tools/check_numbers.py`
 6. Teardown:
-   - Run `tools\gcp\99_teardown.ps1`, which pauses everything.
-   - Run `-Delete` only after the video is submitted.
-   - Run `models/snowflake/99_teardown.sql`.
+   - `tools\gcp\99_teardown.ps1 -DryRun`, then without `-DryRun`. This pauses the schedulers, stops Cloud SQL, pauses the Databricks stream, and suspends the Snowflake task and warehouse.
+   - After the video is submitted: `-Delete -DryRun` lists what would go; then `-Delete` (it asks for `DELETE`).
+   - Optional DROPs: the commented section of `models/snowflake/99_teardown.sql`.
