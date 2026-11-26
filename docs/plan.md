@@ -36,13 +36,20 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 | Streamlit in Snowflake + MCP server | deployed and registered; all 25 app queries run on the live warehouse |
 | GitHub Actions CI + deploy (WIF) | on: every green CI on `main` rebuilds the image and updates the Cloud Run jobs |
 
+## Incident: EIA API outage (Nov 26)
+
+- **What happened:** from about 04:20 UTC the EIA data API timed out on every request (HTTP 504 from its CDN after 60 s, even for a 6-hour single-BA query). One poll got through at 08:20; Gold `ba_hour` stops at 06:00 UTC.
+- **Our bug it exposed:** 5 attempts × 60 s outlasted the 300 s task timeout, so Cloud Run killed tasks mid-retry and retried them for nothing. Fixed in `6008713`: a fetch deadline (EIA 240 s, NYISO 200 s).
+- **Recovery is automatic:** each run re-reads 48 h and landing is idempotent, so the first good run fills the gap. For an outage longer than 48 h, run once with a longer window: `gcloud run jobs execute eia-poller --region=us-central1 --update-env-vars=EIA_LOOKBACK_HOURS=96`.
+- **Meanwhile:** the Q4 panel and the Overview page show the data's real age (`LAST_HOUR_UTC`), so they say the BA numbers are stale instead of hiding it.
+
 ## Remaining work, by day
 
 | Day | Work |
 |---|---|
 | Thu 11/26 | Done: last Open-Meteo day, batch `--only weather,gold,export,eda`, Snowflake reload, reconciliation green. Retired BAs labeled by their last version. Stream metrics in Snowflake. Q4 two tiers. |
 | Fri 11/27 | Done early (Nov 26): Q1–Q4 recomputed on Gold, 66/66 (`tools/check_numbers.py`). Evidence export covers Databricks (`export_lake_evidence.py`) and Snowflake (`export_warehouse_evidence.py`, all 25 query outputs). Still open: the GCP log export, which needs a fresh `gcloud auth login`. |
-| Sat 11/28 | Q4 alerts: done (two tiers). Teardown script: `-DryRun` now also lists every resource `-Delete` removes, and pausing suspends Snowflake too; the dry run itself needs gcloud. |
+| Sat 11/28 | Done early (Nov 26). Q4 alerts: two tiers. Teardown dry run: `-Delete -DryRun` lists 22 resources, which matches a full project inventory once the two buckets Cloud Build created on its own (sources, logs) were added. Cloud SQL is already stopped. Pausing now also suspends Snowflake. GCP stream evidence exported to `docs/evidence/final/`. |
 | Sun 11/29 – Mon 11/30 | End-to-end freeze candidate. README with architecture and redeploy steps. **~80 % mark: hand-off list below.** |
 | Tue 12/1 – Thu 12/3 | Teammates take the hand-off items. Bug fixes. One full dry run of the demo. |
 | Fri 12/4 – Sat 12/5 | Buffer. Recording starts Dec 5. |

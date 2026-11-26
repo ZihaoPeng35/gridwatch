@@ -13,6 +13,7 @@ No raw NYISO files are stored here: only counts, aggregates and query results.
 | `eda/` | **EDA at scale.** Shape, blank cells, error distributions, DST and duplicate checks, price extremes. | batch job `eda` step, `tools/eda_to_evidence.py` |
 | `cloudsql/` | **SCD2 in the operational store.** Reloading the same reference data changes nothing (idempotent). | `tools/gcp/12_load_reference.ps1` |
 | `scd2/` | **History that changed.** Price nodes that retired or first appeared, with their validity ranges. | `tools/build_price_nodes.py` |
+| `final/` | **The live stream on GCP.** Every poller run per dataset (status, rows, look-ahead rows, lag), plus totals: NYISO 1,079 executions with 0 failures; volume-sync 301 runs with 0 errors and 598 of 598 Pub/Sub events acked; GCS object counts. The EIA failures of Nov 26 are an EIA API outage (see `docs/plan.md`). | `tools/gcp/export_evidence.ps1`, then `tools/summarize_stream_evidence.py` with `GRIDWATCH_EVIDENCE_DIR=final` |
 | `week8/` | **The Week 8 check-in slice.** Poller runs, lag and early forecast-error tables. | `tools/gcp/export_evidence.ps1`, `tools/summarize_stream_evidence.py`, `tools/week8_eda.py` |
 
 ## Reading the two checks

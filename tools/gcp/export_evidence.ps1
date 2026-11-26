@@ -16,12 +16,12 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $filter = "resource.type=`"cloud_run_job`" AND resource.labels.job_name=`"$Job`" AND jsonPayload.event=`"nyiso_poll`""
 & gcloud logging read $filter --project=$Project --freshness=$Freshness --limit=20000 --format=json |
     Out-File -Encoding utf8 (Join-Path $out "poll_logs.json")
-& gcloud run jobs executions list --job=$Job --region=$Region --project=$Project --limit=1000 --format=json |
+& gcloud run jobs executions list --job=$Job --region=$Region --project=$Project --limit=5000 --format=json |
     Out-File -Encoding utf8 (Join-Path $out "executions.json")
 $eiaFilter = "resource.type=`"cloud_run_job`" AND resource.labels.job_name=`"$EiaJob`" AND jsonPayload.event=`"eia_poll`""
 & gcloud logging read $eiaFilter --project=$Project --freshness=$Freshness --limit=2000 --format=json |
     Out-File -Encoding utf8 (Join-Path $out "eia_logs.json")
-& gcloud run jobs executions list --job=$EiaJob --region=$Region --project=$Project --limit=500 --format=json |
+& gcloud run jobs executions list --job=$EiaJob --region=$Region --project=$Project --limit=1000 --format=json |
     Out-File -Encoding utf8 (Join-Path $out "eia_executions.json")
 $syncFilter = "resource.type=`"cloud_run_job`" AND resource.labels.job_name=`"volume-sync`" AND jsonPayload.event=`"volume_sync`""
 & gcloud logging read $syncFilter --project=$Project --freshness=$Freshness --limit=5000 --format=json |

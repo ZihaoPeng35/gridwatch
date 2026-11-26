@@ -69,6 +69,8 @@ if (-not $Delete) {
 }
 
 # --- Delete. One table drives both the dry run and the real thing, so they cannot drift apart.
+$projectNumber = & gcloud projects describe $Project --format="value(projectNumber)"
+if (-not $projectNumber) { throw "could not read the project number of $Project" }
 function Target([string]$what, [string[]]$describe, [string[]]$remove) {
     [pscustomobject]@{ What = $what; Describe = $describe; Remove = $remove }
 }
@@ -95,6 +97,12 @@ $targets = @(
         @("sql", "instances", "delete", $sqlInstance, "--quiet")
     Target "bucket gs://$Bucket and everything in it" @("storage", "buckets", "describe", "gs://$Bucket") `
         @("storage", "rm", "--recursive", "gs://$Bucket")
+    # Created by `gcloud builds submit` (the GitHub deploy), not by our scripts: build sources
+    # and build logs. Found by a project inventory on Nov 26.
+    foreach ($b in @("${Project}_cloudbuild", "$projectNumber-$Region-cloudbuild-logs")) {
+        Target "Cloud Build bucket gs://$b" @("storage", "buckets", "describe", "gs://$b") `
+            @("storage", "rm", "--recursive", "gs://$b")
+    }
     Target "Artifact Registry repo $ArRepo" @("artifacts", "repositories", "describe", $ArRepo, "--location=$Region") `
         @("artifacts", "repositories", "delete", $ArRepo, "--location=$Region", "--quiet")
     Target "Workload Identity pool github" @("iam", "workload-identity-pools", "describe", "github", "--location=global") `
