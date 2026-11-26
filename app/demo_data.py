@@ -1117,9 +1117,11 @@ class DemoDB:
                 len(b) - len(b.drop_duplicates(["BA_CODE", "HOUR_START_UTC"])),
             ),
             ("Fact rows lost or multiplied by the latest-version join", 0),
-            ("Fact hours outside their DIM_BA version validity", 0),
-            (
-                "Duplicate FACT_NYISO_ZONE_HOUR keys",
+            ("Fact hours on a DIM_BA version not valid at that hour", 0),
+            ("Fact hours on the unknown BA (BA_SK = -1)", 0),
+            ("Regional totals in FACT_BA_HOUR", int(b["IS_REGION"].sum())),
+            (  # the demo zone facts carry PTID, which is one to one with ZONE
+                "Duplicate FACT_NYISO_ZONE_HOUR keys (ZONE, hour)",
                 len(self.zone) - len(self.zone.drop_duplicates(["PTID", "HOUR_START_UTC"])),
             ),
             ("DIM_TEMP_REGIME rows != 7 or bands not contiguous", 0),

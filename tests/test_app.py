@@ -427,3 +427,13 @@ def test_alert_tier_is_one_number_across_app_and_views():
     for name in ("q4_live", "q4_alerts", "overview_kpis"):
         assert queries.QUERIES[name].defaults["alert_ratio"] == queries.ALERT_RATIO
         assert ":alert_ratio" in queries.sql_text(name)
+
+
+def test_demo_key_checks_have_the_same_names_as_the_sql(demo):
+    """The demo backend hand-builds the key checks; their names must match the SQL's, in order."""
+    sql = queries.sql_text("check_key_uniqueness")
+    names = re.findall(r"^SELECT '([^']+)'", sql, flags=re.M)
+    assert len(names) == 11
+    got = demo.query("check_key_uniqueness")
+    assert got["CHECK_NAME"].tolist() == names
+    assert (got["VALUE"] == got["EXPECTED"]).all()
