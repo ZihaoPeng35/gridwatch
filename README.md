@@ -101,6 +101,18 @@ Before teardown, also export the query outputs and lake counts:
 CI (`.github/workflows/ci.yml`) runs ruff and pytest on every push. After CI passes on `main`,
 `deploy.yml` builds the image with Cloud Build and points every Cloud Run job at it.
 
+## Final deliverables
+
+The deck and the speaker scripts are generated from `docs/evidence/`, so re-exporting the
+evidence and rebuilding updates every number. They stay local (`docs/checkin/` is gitignored).
+
+```powershell
+.venv\Scripts\python.exe tools\app_screenshots.py      # app screenshots (local app on port 8517; needs playwright)
+.venv\Scripts\python.exe tools\build_final_deck.py     # docs\checkin\final\GridWatch_Final.pptx + _scripts.md
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\export_deck.ps1 docs\checkin\final\GridWatch_Final.pptx data\deck\final_png
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\package_submission.ps1   # zip: repo at HEAD + deck, no data
+```
+
 ## Quick start (local)
 
 ```bash

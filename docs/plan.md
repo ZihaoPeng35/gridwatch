@@ -1,4 +1,4 @@
-# GridWatch build plan (revised Nov 25)
+# GridWatch build plan (revised Nov 29)
 
 **Goal:** all work except recording is done by **Thu Dec 3, 2026**. Fri Dec 4 – Sat Dec 5 are
 buffer days. Recording starts Dec 5 while the streams are live. After that, evidence export and
@@ -21,7 +21,7 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 - **Q3:** zone level is in scope. Node level is the trim: Gold `node_price_hour` covers 2024+ only.
 - **Snowflake:** the project trial was created Nov 25 ($400 credit, 30 days, so it expires about Dec 25).
 
-## Status (Nov 26, 21:00 UTC)
+## Status (Nov 29, 23:30 UTC)
 
 | Piece | State |
 |---|---|
@@ -35,6 +35,8 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 | Q1–Q4 numbers check | the app SQL on Snowflake vs independent Spark SQL on Gold: **66/66** match, Nov 26 (`docs/evidence/numbers/`) |
 | Streamlit in Snowflake + MCP server | deployed and registered; all 25 app queries run on the live warehouse |
 | GitHub Actions CI + deploy (WIF) | on: every green CI on `main` rebuilds the image and updates the Cloud Run jobs |
+| EIA recovery after the Nov 26 outage | automatic: the 48 h re-read refilled the gap (Snowflake has 1,267 of 1,272 BA-hours for Nov 26, as on a normal day) |
+| Final deck, speaker scripts, polished app | done Nov 29: `tools/build_final_deck.py` (numbers read from `docs/evidence/`), app polish deployed to Streamlit in Snowflake, `tools/package_submission.ps1` |
 
 ## Incident: EIA API outage (Nov 26)
 
@@ -43,6 +45,12 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 - **Recovery is automatic:** each run re-reads 48 h and landing is idempotent, so the first good run fills the gap. For an outage longer than 48 h, run once with a longer window: `gcloud run jobs execute eia-poller --region=us-central1 --update-env-vars=EIA_LOOKBACK_HOURS=96`.
 - **Meanwhile:** the Q4 panel and the Overview page show the data's real age (`LAST_HOUR_UTC`), so they say the BA numbers are stale instead of hiding it.
 
+## Incident: Databricks Free Edition usage limit (Nov 29)
+
+- **What happened:** after 73 runs (the last at 18:09 UTC) Databricks refused new runs for the whole account ("Triggering new runs ... is currently disabled temporarily"), and the SQL warehouse would not start ("Cannot create the resource, please try again later"). Nov 26–28 ran all 96 runs a day.
+- **Effect:** none on the landing side. The pollers and volume-sync keep writing to GCS and the Volume; the stream resumes from its checkpoint when the limit lifts, and the Snowflake task merges whatever exports exist. The Q4 panel shows the data's age, so it reads "not running" instead of pretending to be live. `tools/check_numbers.py` needs the SQL warehouse and waits too.
+- **For recording day:** check the day before that runs are accepted; record early in the UTC day; skip ad-hoc SQL-warehouse queries before the recording. If the limit keeps hitting, halve the stream's usage until then: `databricks bundle deploy -p <profile> --var stream_cron="0 9/30 * * * ?"` (and back to `0 9/15` for the recording).
+
 ## Remaining work, by day
 
 | Day | Work |
@@ -50,20 +58,15 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 | Thu 11/26 | Done: last Open-Meteo day, batch `--only weather,gold,export,eda`, Snowflake reload, reconciliation green. Retired BAs labeled by their last version. Stream metrics in Snowflake. Q4 two tiers. |
 | Fri 11/27 | Done early (Nov 26): Q1–Q4 recomputed on Gold, 66/66 (`tools/check_numbers.py`). Evidence export covers Databricks (`export_lake_evidence.py`) and Snowflake (`export_warehouse_evidence.py`, all 25 query outputs). Still open: the GCP log export, which needs a fresh `gcloud auth login`. |
 | Sat 11/28 | Done early (Nov 26). Q4 alerts: two tiers. Teardown dry run: `-Delete -DryRun` lists 22 resources, which matches a full project inventory once the two buckets Cloud Build created on its own (sources, logs) were added. Cloud SQL is already stopped. Pausing now also suspends Snowflake. GCP stream evidence exported to `docs/evidence/final/`. |
-| Sun 11/29 – Mon 11/30 | End-to-end freeze candidate. README with architecture and redeploy steps. **~80 % mark: hand-off list below.** |
-| Tue 12/1 – Thu 12/3 | Teammates take the hand-off items. Bug fixes. One full dry run of the demo. |
+| Sun 11/29 | Done: the whole hand-off list (deck and scripts, findings, Streamlit polish deployed, EDA and data-model slides, architecture diagram, data dictionary) and the submission packaging script. EIA gap filled. |
+| Mon 11/30 – Thu 12/3 | Each member rehearses their script and checks their slides' numbers (`docs/handoff.md`). Re-run `tools/reconcile.py` and `tools/check_numbers.py` once Databricks accepts runs again. One full dry run of the demo. |
 | Fri 12/4 – Sat 12/5 | Buffer. Recording starts Dec 5. |
 
 ## Hand-off (the last ~20 %)
 
-None of these blocks the pipeline:
-
-- **Final deck and speaker scripts.** About 15 minutes in total; every member presents the stage they own.
-- **Findings storyline** for Q1–Q4 from the Streamlit pages, plus screenshots in `docs/evidence/`.
-- **Streamlit polish:** chart styling, wording, an About page review.
-- **Extra analysis:** a Q3 node-level deep dive and more EDA charts.
-- **Documentation:** README polish, an architecture diagram, a data dictionary from `docs/interfaces.md`.
-- **Optional:** a live NWS observation poller for the Q4 panel.
+Done Nov 29; `docs/handoff.md` lists where each item landed and what each member still does
+(rehearse and record). Not built: the optional NWS observation poller and a Q3 node-level deep
+dive (the node level stays a table on the Q3 page).
 
 ## Cloud resources and cost (all on trial credit)
 

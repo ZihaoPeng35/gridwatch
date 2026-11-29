@@ -24,7 +24,7 @@ import db as dbmod  # noqa: E402
 import pandas as pd  # noqa: E402
 import queries  # noqa: E402
 import streamlit as st  # noqa: E402
-from dw_schema import METRICS, SEASONS, TEMP_REGIMES  # noqa: E402
+from dw_schema import GRAIN, METRICS, SEASONS, TABLES, TEMP_REGIMES  # noqa: E402
 
 st.set_page_config(page_title="GridWatch", layout="wide")
 
@@ -43,6 +43,62 @@ ATTRIBUTION = (
     "Source: U.S. Energy Information Administration (EIA-930). NYISO public market data. "
     "Weather: Open-Meteo (CC BY 4.0). Population weights: U.S. Census Bureau."
 )
+PIPELINE = [
+    (
+        "Ingest",
+        "Cloud Run pollers on Cloud Scheduler",
+        "Fetch NYISO every 5 min and EIA-930 hourly, validate, retry with backoff",
+    ),
+    (
+        "Land",
+        "Cloud Storage + Pub/Sub",
+        "Raw files with idempotent names; one Pub/Sub event per landed batch",
+    ),
+    (
+        "Transform",
+        "Databricks Auto Loader + Structured Streaming",
+        "availableNow, checkpointed; MERGE into Bronze / Silver / Gold Delta",
+    ),
+    (
+        "Operational store",
+        "Cloud SQL (PostgreSQL)",
+        "Reference data (BAs, zones, nodes, weather points) with SCD2",
+    ),
+    (
+        "Warehouse",
+        "Snowflake star GRIDWATCH.DW",
+        "Dimensional model, idempotent MERGE loads, hourly task",
+    ),
+    ("Serve", "Streamlit (this app) + Claude over an MCP server", "Q1-Q4, data checks, live panel"),
+    (
+        "Deploy",
+        "Docker + GitHub Actions",
+        "Container images; CI runs lint and tests, then deploys the Cloud Run jobs",
+    ),
+]
+TEAM = [
+    ("Edgar Peng", "1. Real-time streaming"),
+    ("Lewen Shen", "2. Historical batch & lakehouse"),
+    ("Wenyu Shi", "3. Operational store & dimensional model"),
+    ("Xuefei Zhong", "4. Analytics & serving"),
+]
+# Column notes for the data dictionary: the metric definitions in dw_schema.METRICS (keyed by the
+# lower-case column name) plus the notes dw_schema keeps as comments and the SCD2 columns.
+_COLUMN_NOTES = {
+    "VALID_FROM": "SCD2: start of this version's validity",
+    "VALID_TO": "SCD2: end of this version's validity (open for the current version)",
+    "IS_CURRENT": "SCD2: TRUE for the version valid today",
+    "IS_LATEST": "Newest version per BA_CODE, also for a retired BA (no IS_CURRENT row)",
+    "DOW": "ISO day of week: 1 = Monday ... 7 = Sunday",
+    "NORM_P90": METRICS["norm_p90"],
+    "P90_ABS_PCT_ERROR": METRICS["norm_p90"],
+}
+
+
+def column_note(col: str) -> str:
+    if col in _COLUMN_NOTES:
+        return _COLUMN_NOTES[col]
+    return METRICS.get(col.lower(), "")
 
 
 # ---------------------------------------------------------------------------- data access
@@ -119,6 +175,18 @@ def fmt_ts(v) -> str:
         return str(v)
 
 
+def deg_f(label) -> str:
+    """Warehouse band labels ('<20F', '0-1F') -> display labels ('<20 °F', '0-1 °F')."""
+    s = str(label)
+    return s[:-1] + " °F" if s.endswith("F") else s
+
+
+def pct_text(v) -> str:
+    """A value already in percent -> '4.21 %' (or 'n/a')."""
+    v = pd.to_numeric(v, errors="coerce")
+    return "n/a" if pd.isna(v) else f"{float(v):.2f} %"
+
+
 def empty(df: pd.DataFrame | None, what: str = "No data for these filters.") -> bool:
     if df is None:
         return True
@@ -145,7 +213,12 @@ def season_pick(key: str, label: str = "Season") -> str | None:
 
 def regime_pick(key: str) -> int | None:
     opts = ["all"] + [f"{k}: {label}" for k, label in REGIME_LABELS.items()]
-    v = st.selectbox("Temperature regime (actual)", opts, key=key)
+    v = st.selectbox(
+        "Temperature regime (actual)",
+        opts,
+        key=key,
+        format_func=lambda o: o if o == "all" else deg_f(o),
+    )
     return None if v == "all" else int(v.split(":")[0])
 
 
@@ -193,12 +266,18 @@ def page_overview() -> None:
     y = load("overview_by_year")
     if not empty(y):
         st.subheader("Is the day-ahead forecast getting better?")
+        st.caption(
+            "Median and p90 of the hourly abs % error per local year (outlier hours and "
+            "dq_suspect BAs excluded). Lower is better; p90 shows how bad the worst tenth of "
+            "hours gets."
+        )
         long = y.melt(
             id_vars=["YEAR", "N_BAS"],
             value_vars=["MEDIAN_APE", "P90_APE"],
             var_name="STAT",
             value_name="APE",
         )
+        long["STAT"] = long["STAT"].map({"MEDIAN_APE": "median", "P90_APE": "p90"})
         long["APE %"] = long["APE"] * 100
         chart = (
             alt.Chart(long)
@@ -216,11 +295,45 @@ def page_overview() -> None:
     st.caption(f"Data access: {dbmod.get_db().mode}. {ATTRIBUTION}")
 
 
+def regime_finding(d: pd.DataFrame) -> None:
+    """One sentence under the regime chart: lowest-error regime vs the coldest and hottest.
+
+    The SQL returns one row per season x regime; per regime the seasonal medians are averaged,
+    weighted by hours (an approximation of the all-season median, and the text says so).
+    """
+    d = d.dropna(subset=["MEDIAN_APE %", "N_HOURS", "REGIME_KEY"])
+    d = d[pd.to_numeric(d["N_HOURS"], errors="coerce") > 0]
+    if d.empty:
+        return
+    w = d.assign(_W=d["MEDIAN_APE %"] * d["N_HOURS"])
+    g = w.groupby("REGIME_KEY").agg(W=("_W", "sum"), N=("N_HOURS", "sum"), R=("REGIME", "first"))
+    if len(g) < 2:
+        return
+    g["MED"] = g["W"] / g["N"]
+    low, high = g["MED"].idxmin(), g["MED"].idxmax()
+    cold, hot = g.index.min(), g.index.max()
+
+    def part(key) -> str:
+        return f"**{g.loc[key, 'R']}** ({pct_text(g.loc[key, 'MED'])})"
+
+    extremes = "; ".join(
+        f"{name} {part(key)}"
+        for name, key in (("coldest", cold), ("hottest", hot))
+        if key not in (low, high)
+    )
+    st.write(
+        f"Lowest error at {part(low)}, highest at {part(high)}"
+        + (f"; {extremes}" if extremes else "")
+        + " (per regime: seasonal medians averaged by hours)."
+    )
+
+
 def page_q1() -> None:
     st.title("Q1 Where & when do forecasts miss?")
     st.caption(
-        "Abs % error = |forecast - demand| / demand per hour. Outlier hours (> 50 %) and "
-        "dq_suspect BAs (persistent bias > 10 %) are excluded."
+        "Abs % error = |day-ahead forecast - demand| / demand, per hour. Outlier hours (> 50 %) "
+        "and dq_suspect BAs (persistent bias > 10 %) are excluded. The date range applies to "
+        "every tab."
     )
     start, end = date_range("q1", queries.FULL_START, queries.FULL_END)
     tabs = st.tabs(["BA ranking", "Season x hour", "Temperature", "Trend", "New York zones"])
@@ -248,13 +361,14 @@ def page_q1() -> None:
             d = as_pct(df, ["MEDIAN_APE", "P90_APE", "MAPE", "BIAS_PCT"])
             base = alt.Chart(d).encode(y=alt.Y("BA_CODE:N", sort="-x", title=None))
             bars = base.mark_bar().encode(
-                x=alt.X("MEDIAN_APE %:Q", title="Median abs % error (bar), p90 (tick)"),
+                x=alt.X("MEDIAN_APE %:Q", title="Abs % error: median (bar), p90 (tick)"),
                 color=alt.Color(
                     "QUARTILE:O", title="Quartile", scale=alt.Scale(scheme="reds", reverse=True)
                 ),
                 tooltip=[
                     "BA_CODE",
                     "BA_NAME",
+                    "REGION_CODE",
                     "N_HOURS",
                     "MEDIAN_APE %",
                     "P90_APE %",
@@ -263,7 +377,25 @@ def page_q1() -> None:
                 ],
             )
             ticks = base.mark_tick(color="black", thickness=2).encode(x="P90_APE %:Q")
-            show_chart((bars + ticks).properties(height=max(240, 16 * len(d))))
+            show_chart(
+                (bars + ticks).properties(
+                    height=max(240, 16 * len(d)),
+                    title="BAs ranked by median abs % error (worst at the top)",
+                )
+            )
+            ranked = d.dropna(subset=["MEDIAN_APE %"])
+            if len(ranked) >= 2:
+                worst = ranked.loc[ranked["MEDIAN_APE %"].idxmax()]
+                best = ranked.loc[ranked["MEDIAN_APE %"].idxmin()]
+                st.write(
+                    f"Of {len(ranked)} ranked BAs, **{worst['BA_CODE']}** misses most "
+                    f"(median {pct_text(worst['MEDIAN_APE %'])}) and **{best['BA_CODE']}** "
+                    f"least (median {pct_text(best['MEDIAN_APE %'])})."
+                )
+            st.caption(
+                f"A BA needs at least {min_hours:,} hours in the filter to be ranked. "
+                "QUARTILE 1 = the worst quarter."
+            )
             show_table(d)
         sql_expander("q1_ba_ranking")
 
@@ -289,7 +421,9 @@ def page_q1() -> None:
                     x=alt.X("LOCAL_HOUR:O", title="Local hour"),
                     y=alt.Y("SEASON:N", sort=SEASON_ORDER, title=None),
                     color=alt.Color(
-                        "MEDIAN_APE %:Q", title="Median %", scale=alt.Scale(scheme="orangered")
+                        "MEDIAN_APE %:Q",
+                        title="Median abs % error",
+                        scale=alt.Scale(scheme="orangered"),
                     ),
                     tooltip=[
                         "SEASON",
@@ -301,9 +435,17 @@ def page_q1() -> None:
                         "HOUR_RANK_IN_SEASON",
                     ],
                 )
-                .properties(height=220)
+                .properties(height=220, title="Median abs % error by season and local hour")
             )
             show_chart(chart)
+            cells = d.dropna(subset=["MEDIAN_APE %"])
+            if not cells.empty:
+                top = cells.loc[cells["MEDIAN_APE %"].idxmax()]
+                st.write(
+                    f"The worst cell is **{top['SEASON']}, local hour {int(top['LOCAL_HOUR'])}** "
+                    f"(median {pct_text(top['MEDIAN_APE %'])}, "
+                    f"{int(top['N_HOURS']):,} BA-hours)."
+                )
             worst = d[d["HOUR_RANK_IN_SEASON"] == 1][["SEASON", "LOCAL_HOUR", "MEDIAN_APE %"]]
             st.write("Worst local hour per season:")
             show_table(worst)
@@ -319,23 +461,25 @@ def page_q1() -> None:
         )
         if not empty(df):
             d = as_pct(df, ["MEDIAN_APE", "P90_APE", "SHARE_OF_HOURS"])
+            d["REGIME"] = d["REGIME_LABEL"].map(deg_f)
             chart = (
                 alt.Chart(d)
                 .mark_line(point=True)
                 .encode(
                     x=alt.X(
-                        "REGIME_LABEL:N",
-                        sort=[label for _, label, *_ in TEMP_REGIMES],
-                        title="Actual temperature",
+                        "REGIME:N",
+                        sort=[deg_f(label) for _, label, *_ in TEMP_REGIMES],
+                        title="Actual temperature (stations)",
                     ),
                     y=alt.Y("MEDIAN_APE %:Q", title="Median abs % error"),
-                    color=alt.Color("SEASON:N", sort=SEASON_ORDER),
-                    tooltip=["SEASON", "REGIME_LABEL", "MEDIAN_APE %", "P90_APE %", "N_HOURS"],
+                    color=alt.Color("SEASON:N", sort=SEASON_ORDER, title="Season"),
+                    tooltip=["SEASON", "REGIME", "MEDIAN_APE %", "P90_APE %", "N_HOURS"],
                 )
-                .properties(height=300)
+                .properties(height=300, title="Median abs % error by temperature regime")
             )
             show_chart(chart)
-            show_table(d)
+            regime_finding(d)
+            show_table(d.drop(columns=["REGIME"]))
         sql_expander("q1_by_regime")
 
     with tabs[3]:
@@ -350,16 +494,24 @@ def page_q1() -> None:
                 var_name="WINDOW",
                 value_name="MAPE",
             )
+            long["WINDOW"] = long["WINDOW"].map(
+                {"ROLLING_30D_MAPE": "30-day", "ROLLING_12M_MAPE": "12-month"}
+            )
             long["MAPE %"] = long["MAPE"] * 100
             chart = (
                 alt.Chart(long)
                 .mark_line()
                 .encode(
                     x=alt.X("DATE:T", title=None),
-                    y=alt.Y("MAPE %:Q", title="Rolling MAPE %"),
-                    color=alt.Color("WINDOW:N", title=""),
+                    y=alt.Y("MAPE %:Q", title="Rolling mean abs % error (MAPE)"),
+                    color=alt.Color("WINDOW:N", title="Window"),
+                    tooltip=[
+                        alt.Tooltip("DATE:T"),
+                        "WINDOW",
+                        alt.Tooltip("MAPE %:Q", format=".2f"),
+                    ],
                 )
-                .properties(height=300)
+                .properties(height=300, title=f"{ba}: rolling mean abs % error")
             )
             show_chart(chart)
         sql_expander("q1_rolling")
@@ -389,7 +541,7 @@ def page_q1() -> None:
                 .mark_bar()
                 .encode(
                     y=alt.Y("ZONE_NAME:N", sort="-x", title=None),
-                    x=alt.X("MAPE %:Q", title="MAPE % (line = NYISO system, EIA)"),
+                    x=alt.X("MAPE %:Q", title="Mean abs % error (red line = NYISO system, EIA)"),
                     tooltip=[
                         "ZONE_NAME",
                         "MAPE %",
@@ -401,7 +553,7 @@ def page_q1() -> None:
                 )
             )
             rule = alt.Chart(pd.DataFrame({"x": [sys_mape]})).mark_rule(color="red").encode(x="x:Q")
-            show_chart((bars + rule).properties(height=300))
+            show_chart((bars + rule).properties(height=300, title="NYISO zones: mean abs % error"))
             worst = d.iloc[0]
             st.write(
                 f"Worst zone **{worst['ZONE_NAME']}** misses "
@@ -415,8 +567,9 @@ def page_q1() -> None:
 def page_q2() -> None:
     st.title("Q2 Why: does the weather forecast's own error explain the miss?")
     st.caption(
-        "Temperature error = day-1 forecast minus ERA5 actual (population-weighted over the "
-        "BA's weather points). Archived weather forecasts exist from 2021."
+        "Temperature error = day-1 forecast minus ERA5 actual, in °F (population-weighted over "
+        "the BA's weather points). Every number on this page covers only the hours that have "
+        "both weather series; hours in the date range without them drop out."
     )
     start, end = date_range("q2", queries.WEATHER_START, queries.FULL_END)
     season = season_pick("q2_season")
@@ -426,14 +579,15 @@ def page_q2() -> None:
         df = load("q2_temp_bins", start_date=start, end_date=end, ba_code=None, season=season)
         if not empty(df):
             d = as_pct(df, ["MEAN_APE", "MEDIAN_APE", "P90_APE", "SHARE_OF_HOURS"])
+            d["BIN"] = d["BIN_LABEL"].map(deg_f)
             chart = (
                 alt.Chart(d)
                 .mark_bar()
                 .encode(
-                    x=alt.X("BIN_LABEL:N", sort=list(d["BIN_LABEL"]), title="|temp error|"),
-                    y=alt.Y("MEAN_APE %:Q", title="Mean abs % error"),
+                    x=alt.X("BIN:N", sort=list(d["BIN"]), title="|Temperature forecast error|"),
+                    y=alt.Y("MEAN_APE %:Q", title="Mean abs % error of the load forecast"),
                     tooltip=[
-                        "BIN_LABEL",
+                        "BIN",
                         "N_HOURS",
                         "MEAN_APE %",
                         "MEDIAN_APE %",
@@ -444,16 +598,18 @@ def page_q2() -> None:
                 .properties(height=280)
             )
             show_chart(chart)
-            last = d.iloc[-1]
-            st.write(
-                f"Hours with a temperature miss of {last['BIN_LABEL']} have "
-                f"**{float(last['LIFT_VS_FIRST_BIN']):.1f}x** the load error of hours with a "
-                f"0-1 F miss ({int(last['N_HOURS']):,} hours)."
-            )
+            first, last = d.iloc[0], d.iloc[-1]
+            lift = pd.to_numeric(last["LIFT_VS_FIRST_BIN"], errors="coerce")
+            if len(d) >= 2 and pd.notna(lift):
+                st.write(
+                    f"Hours with a temperature miss of {last['BIN']} have "
+                    f"**{float(lift):.1f}x** the load error of hours with a "
+                    f"{first['BIN']} miss ({int(last['N_HOURS']):,} hours)."
+                )
         sql_expander("q2_temp_bins")
     with c2:
         st.subheader("Miss hours vs temperature error")
-        big = st.slider("'Big' temperature miss (deg F)", 2.0, 10.0, 4.0, 0.5, key="q2_big")
+        big = st.slider("'Big' temperature miss (°F)", 2.0, 10.0, 4.0, 0.5, key="q2_big")
         mh = load(
             "q2_miss_hours",
             start_date=start,
@@ -474,20 +630,28 @@ def page_q2() -> None:
                     ]
                 ]
             )
-            st.caption("TEMP_ERR_LIFT > 1: miss hours had larger weather-forecast errors.")
+            st.caption(
+                "A miss hour is above the BA's p90 error norm. TEMP_ERR_LIFT > 1: miss hours had "
+                "larger weather-forecast errors than normal hours."
+            )
         sql_expander("q2_miss_hours")
 
     st.subheader("Per BA: share of the miss explained by the temperature miss")
     reg = load("q2_ba_regression", start_date=start, end_date=end, season=season, min_hours=500)
     if not empty(reg):
+        st.caption(
+            "One dot per BA. Further right: more of the load miss moves with the temperature "
+            "miss. Above zero: a too-warm forecast goes with an over-forecast of load (expected "
+            "in summer; in winter the sign flips)."
+        )
         d = reg.copy()
         d["SLOPE_SIGNED_PP_PER_F"] = d["SLOPE_SIGNED_PER_F"] * 100
         chart = (
             alt.Chart(d)
             .mark_circle(size=90)
             .encode(
-                x=alt.X("R2_ABS:Q", title="R2: |load miss| on |temp miss|"),
-                y=alt.Y("SLOPE_SIGNED_PP_PER_F:Q", title="Signed slope, pp of load per F"),
+                x=alt.X("R2_ABS:Q", title="R²: |load miss| on |temperature miss|"),
+                y=alt.Y("SLOPE_SIGNED_PP_PER_F:Q", title="Signed slope, pp of load per °F"),
                 tooltip=[
                     "BA_CODE",
                     "BA_NAME",
@@ -513,7 +677,7 @@ def page_q3() -> None:
     st.caption(
         "Price gap = real-time LBMP (hourly mean of 5-min) minus day-ahead LBMP, $/MWh, per "
         "NYISO zone. Cost proxy per hour = |error MW| x |gap| (an indicator, not a settlement). "
-        "This question is the one the team may trim; the zone level is the core."
+        "A miss hour is one whose abs % error is above that zone's p90 over the selected dates."
     )
     start, end = date_range("q3", queries.FULL_START, queries.FULL_END)
     df = load("q3_zone_cost", start_date=start, end_date=end)
@@ -538,7 +702,7 @@ def page_q3() -> None:
                     color=alt.Color("HOURS:N", title=""),
                     tooltip=["ZONE_NAME", "HOURS", alt.Tooltip("GAP:Q", format=".2f")],
                 )
-                .properties(height=360)
+                .properties(height=360, title="Real-time vs day-ahead price gap")
             )
             show_chart(chart)
         with c2:
@@ -555,7 +719,7 @@ def page_q3() -> None:
                         "N_MISS_HOURS",
                     ],
                 )
-                .properties(height=360)
+                .properties(height=360, title="Cost proxy per miss hour")
             )
             show_chart(chart)
         tot_m, tot_n = df["COST_USD_MISS"].sum(), df["COST_USD_NORMAL"].sum()
@@ -585,7 +749,11 @@ def _live_body(hours: int, entity_type: str | None) -> None:
     age_h = (now - pd.Timestamp(last)).total_seconds() / 3600 if pd.notna(last) else None
     sev = live["SEVERITY"]
     c = st.columns(5)
-    c[0].metric("Newest actual", fmt_ts(last))
+    c[0].metric(  # short value: a full timestamp is cut off in a fifth of the page width
+        "Newest actual (UTC)",
+        "n/a" if pd.isna(last) else pd.Timestamp(last).strftime("%b %d %H:%M"),
+        help=fmt_ts(last),
+    )
     c[1].metric("Data age", "n/a" if age_h is None else f"{age_h:.1f} h")
     c[2].metric(
         "Alerts", f"{int((sev == 'alert').sum())}",
@@ -614,6 +782,7 @@ def _live_body(hours: int, entity_type: str | None) -> None:
         st.write("No alerts in the window.")
 
     st.subheader("Actual vs day-ahead forecast (red = alert, orange = elevated)")
+    st.caption("One panel per entity, MW on its own scale; times in UTC.")
     d = live.copy()
     d["HOUR_START_UTC"] = pd.to_datetime(d["HOUR_START_UTC"])
     long = d.melt(
@@ -622,7 +791,10 @@ def _live_body(hours: int, entity_type: str | None) -> None:
         var_name="SERIES",
         value_name="MW",
     ).dropna(subset=["MW"])
-    long["PT"] = long["SEVERITY"].where(long["SERIES"] == "ACTUAL_MW")
+    long["SERIES"] = long["SERIES"].map(
+        {"ACTUAL_MW": "actual", "FORECAST_MW": "day-ahead forecast"}
+    )
+    long["PT"] = long["SEVERITY"].where(long["SERIES"] == "actual")
     base = alt.Chart(long).encode(
         x=alt.X("HOUR_START_UTC:T", title=None, axis=alt.Axis(format="%d %Hh", labelAngle=0)),
         y=alt.Y("MW:Q", title=None, scale=alt.Scale(zero=False)),
@@ -707,12 +879,13 @@ def page_checks() -> None:
     check(
         "check_null_shares",
         "Missing values and excluded hours",
-        "Week 8 EDA: ~12.6 % of EIA demand/forecast cells are blank; outliers ~2 %.",
+        "Share of blank demand/forecast cells and of outlier hours (abs % error > 50 %), "
+        "recomputed from the warehouse.",
     )
     check(
         "check_eia_vs_nyiso_day",
         "EIA NYIS vs NYISO zones, per day",
-        "Two publishers, one quantity: daily MWh must agree within 2 % (Week 8: median -0.05 %).",
+        "Two publishers, one quantity: daily MWh must agree within 2 %.",
         start_date=None,
         end_date=None,
     )
@@ -749,10 +922,24 @@ def page_checks() -> None:
 def page_about() -> None:
     st.title("About GridWatch")
     st.write(
-        "ADSP 31011 Cloud-Native Data Engineering, final project (Team 5). Pipeline: Cloud Run "
-        "pollers -> Cloud Storage + Pub/Sub -> Databricks (Auto Loader, Structured Streaming, "
-        "Bronze/Silver/Gold Delta) -> Snowflake star schema (GRIDWATCH.DW) -> this app and "
-        "Claude over an MCP server. Reference data with SCD2 lives in Cloud SQL."
+        'ADSP 31011 Cloud-Native Data Engineering, final project (Team 5 "Jet2 Holiday"). '
+        "Cloud Run pollers -> Cloud Storage + Pub/Sub -> Databricks (Bronze/Silver/Gold Delta) "
+        "-> Snowflake star schema (GRIDWATCH.DW) -> this app and Claude over an MCP server."
+    )
+    st.subheader("Pipeline")
+    show_table(pd.DataFrame(PIPELINE, columns=["STAGE", "TOOL", "JOB"]))
+    st.subheader("Team")
+    show_table(pd.DataFrame(TEAM, columns=["MEMBER", "STAGE OWNED"]))
+    st.subheader("How the numbers are proved")
+    st.markdown(
+        "- **Reconciliation:** `tools/reconcile.py` compares the row counts and totals in each "
+        "Gold export manifest with Snowflake after the MERGE; results are in "
+        "`OPS.RECONCILIATION` and `docs/evidence/reconciliation/`.\n"
+        "- **Cross-engine numbers check:** `tools/check_numbers.py` runs this app's SQL on "
+        "Snowflake and independent Spark SQL on the Databricks Gold tables and compares the "
+        "Q1-Q4 results; output in `docs/evidence/numbers/`.\n"
+        "- **Key checks:** the Data checks page recomputes key uniqueness, SCD2 joins, coverage, "
+        "null shares and cross-source agreement live from the warehouse, each with its SQL."
     )
     st.subheader("Sources and attribution")
     st.markdown(
@@ -766,6 +953,15 @@ def page_about() -> None:
     )
     st.subheader("Definitions")
     show_table(pd.DataFrame(sorted(METRICS.items()), columns=["TERM", "DEFINITION"]))
+    st.subheader("Data dictionary (GRIDWATCH.DW)")
+    st.caption("Columns the app reads; load-metadata columns are left out.")
+    for table, cols in TABLES.items():
+        with st.expander(table):
+            if table in GRAIN:
+                st.write(f"Grain: {GRAIN[table]}.")
+            show_table(
+                pd.DataFrame([(c, column_note(c)) for c in cols], columns=["COLUMN", "DESCRIPTION"])
+            )
     st.subheader("Queries")
     show_table(
         pd.DataFrame(

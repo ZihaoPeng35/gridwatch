@@ -1,17 +1,37 @@
-# Hand-off: the last ~20 % (Dec 1 – Dec 3)
+# Hand-off: the last ~20 % (status Nov 29)
 
-The pipeline is built and running end to end. None of the items below blocks it. Each item says
-what is needed, where to start, and how to check it. Ask in the team chat before changing
-anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those parts are live.
+The pipeline is built and running end to end, and the hand-off items below are **done** (built
+Nov 29 by stage 1). What is left for each member is to rehearse their part and record. Ask in the
+team chat before changing anything under `ingest/`, `lake/`, `streaming/`, `batch/` or
+`models/`; those parts are live.
+
+## What each member does now
+
+1. Read your section of the speaker scripts: `docs/checkin/final/GridWatch_Final_scripts.md`
+   (local, not in git; ask Edgar for the file, or run `python tools/build_final_deck.py`). The
+   same text is in each slide's speaker notes in `docs/checkin/final/GridWatch_Final.pptx`.
+2. Check every number on your slides against the file it came from (table below). The deck
+   reads them from `docs/evidence/`, so a wrong number means wrong evidence, not a typo.
+3. Rehearse once with a timer. Targets at 140 words per minute: Edgar ~4.0 min (slides 1–5),
+   Lewen ~2.3 min (6–7), Wenyu ~2.6 min (8–10), Xuefei ~3.8 min (11–15) plus a ~2 min live demo
+   inside slide 14. Total ~15 min.
+4. Join one full dry run before Dec 5.
+
+| Slides | Speaker | Numbers come from |
+|---|---|---|
+| 1–5 | Edgar (streaming) | `docs/evidence/final/stream_summary.json`, `lake/revisions.json`, `eda/eda.json` (look-ahead revisions) |
+| 6–7 | Lewen (lakehouse, EDA) | `lake/summary.json`, `eda/eda.json`, `lake/cross_source.json` |
+| 8–10 | Wenyu (model, SCD2, proof) | `warehouse/tables.json`, `warehouse/loads.json`, `reconciliation/`, `numbers/`, `scd2/`, `cloudsql/`, `warehouse/queries/list_bas.csv` |
+| 11–15 | Xuefei (Q1–Q4, demo) | `warehouse/queries/q1_*.csv`, `q2_*.csv`, `q3_zone_cost.csv`, `q4_live.csv` |
 
 ## Read first (15 min)
 
 - `README.md`: the architecture diagram and the re-deploy order.
 - `docs/interfaces.md`: the contracts. Every table and column name you will query is there.
-- `docs/plan.md`: scope decisions. Data is scoped for the demo, not complete: EIA from 2015,
-  NYISO nodal prices from 2024, station temperatures (NOAA ISD) from 2015, forecast and ERA5
-  temperatures from 2023-07.
-- `docs/evidence/`: numbers already measured (stream behaviour, reconciliation, Cloud SQL SCD2).
+- `docs/plan.md`: scope decisions and incidents. Data is scoped for the demo, not complete: EIA
+  from 2015, NYISO nodal prices from 2024, station temperatures (NOAA ISD) from 2015, forecast
+  and ERA5 temperatures from 2023-07.
+- `docs/evidence/README.md`: what each evidence folder proves.
 
 ## Access
 
@@ -22,94 +42,78 @@ anything under `ingest/`, `lake/`, `streaming/`, `batch/` or `models/`. Those pa
 | Claude over MCP | `app/README.md`. The server is read-only and allows one SELECT on `GRIDWATCH.DW/OPS` |
 | Databricks tables | `workspace.gridwatch_{bronze,silver,gold,ops}`. Edgar runs queries with `tools/dbsql.py` |
 
-## Items
+## The items, and where each one landed
 
-### 1. Final presentation deck and speaker scripts (all; each member presents a stage)
+| # | Item | Done as |
+|---|---|---|
+| 1 | Final deck and speaker scripts | `tools/build_final_deck.py` → `docs/checkin/final/` (15 slides + 5 appendix, notes, scripts with timings). Numbers are read from `docs/evidence/`, never typed. |
+| 2 | Findings storyline Q1–Q4 | Slides 11–14 and the findings below |
+| 3 | Streamlit polish | Units (°F), readable legends, chart titles, a computed key finding per section, About page with pipeline, team, "how the numbers are proved" and a data dictionary from `app/dw_schema.py`. Deployed to Streamlit in Snowflake Nov 29. |
+| 4 | EDA write-up | Slide 7 (blank cells per year, error distribution, outliers, dq_suspect BAs, five surprises with their checks) |
+| 5 | Data model and reconciliation story | Slides 8–10 |
+| 6 | Optional: architecture diagram, data dictionary | Slide 3 (native shapes, stage colours); the About page. The NWS poller was not built (it needs a new Scheduler job; not worth it for the demo). |
 
-- **Length:** about 15 min in total, every member speaks. Rough split: streaming 3–4 min, lakehouse 3–4 min, model and warehouse 3–4 min, analytics and demo 4 min.
-- **Each stage covers:** what it does, the design choice and why, and one number from `docs/evidence/`.
-- **Done when:** the deck and a script per member exist locally. Decks stay out of git (team rule).
+## Findings (data to Nov 26; the deck recomputes them from the evidence)
 
-### 2. Findings storyline for Q1–Q4 (stage 4 owner)
+- **Q1 size:** the big ISOs miss least (ISO-NE median abs % error 1.7 %, ERCOT 1.8 %, MISO 2.5 %);
+  small BAs miss most (OVEC 14.3 %, SPA 10.9 %, WALC 6.9 %). The median BA-hour misses by 2.9 %.
+- **Q1 temperature:** every season has a U-shape. Mild weather (35–65 °F) is easiest; in summer
+  hours at 90 °F or more miss by 3.2 % vs 2.4 % at 50–65 °F; in winter below 20 °F, 3.3 % vs 2.6 %.
+- **Q1 hour:** the worst hour is the afternoon ramp: summer 6 pm, winter 2 pm local.
+- **Q1 New York:** every zone but NYC misses more than the NYISO system as a whole (MAPE 2.8 %),
+  because zone errors partly cancel in the sum. Mohawk Valley is worst at 13.1 % (4.6×).
+- **Q2:** from a 0–1 °F to a 10 °F-or-more temperature-forecast miss, mean load error goes from
+  4.33 % to 5.78 % (1.33×) and p90 from 9.95 % to 13.4 %. Per BA the R² of |load miss| on
+  |temperature miss| is tiny (median 0.2 %, highest NEVP 3.4 %): the weather forecast's miss
+  explains little of an ordinary hour and drives the tail. In 65 % of BAs, miss hours carry
+  larger temperature errors (median lift 1.06; AECI 1.29, SC 1.22, DUK 1.20).
+- **Q3 (NYC):** real-time prices run $6.64/MWh above day-ahead in miss hours and $0.61 below in
+  normal hours. Cost proxy (|error MW| × |price gap|): about $10,800 per miss hour vs $1,500 per
+  normal hour (7×). Miss hours are 10 % of zone-hours and carry 36 % of the cost proxy.
+- **Q4:** two tiers. Elevated: above the p90 norm for the same month, hour and temperature
+  regime. Alert: 1.5× the norm or more (`ALERT_RATIO` in `app/queries.py`).
+- **Check:** every number in the deck has an "SQL behind this" query in the app or a file in
+  `docs/evidence/`. All Q1–Q4 results were recomputed on Databricks Gold with independent Spark
+  SQL: 66/66 match (`tools/check_numbers.py`). Re-run it after any SQL change.
 
-- **Q1:** run the Q1 pages and pick 3 findings. Candidates, from the exported query results (`docs/evidence/warehouse/queries/`, data to Nov 26):
-  - **Size matters:** the big ISOs miss least (ERCOT median APE 1.8 %, ISO-NE 1.7 %, MISO 2.5 %); small BAs miss most (OVEC 14.3 %, SPA 10.9 %, WALC 6.9 %). The median BA misses by 2.9 %.
-  - **A U-shape in temperature:** median APE is 2.6 % at 35–50 °F, 3.7 % below 20 °F and 3.9 % at 90 °F or more. Extreme weather makes forecasts miss about 50 % more.
-  - **Worst hours:** summer 6 pm local and winter 1–2 pm (median 3.4 %).
-  - **New York:** every zone but NYC misses more than the NYISO system as a whole (MAPE 2.8 %), because zone errors partly cancel in the sum. Mohawk Valley is worst at 13.1 % (4.6×). NYC is the only zone below the system, at 2.4 %.
-- **Q2:** use the temperature-error bins and the regression page. This covers 2023-07 onward, where weather data exists.
-  The forecast temperature error is measured against ERA5 (grid vs grid). With the complete weather
-  (Nov 26, all 120 points), the numbers tell this story:
-  - **Bins:** the load-forecast error climbs with the temperature-forecast error. From 0–1 °F to 10 °F or more, mean APE goes from 4.33 % to 5.78 % (1.33×) and p90 from 9.95 % to 13.4 %.
-  - **Regression:** per BA, R² is at most 1 %. The weather miss explains little of an ordinary hour; it drives the tail.
-  - **Miss hours:** in 65 % of BAs, miss hours carry larger temperature errors than normal hours (median lift 1.06). The strongest are AECI 1.29, SC 1.22, DUK 1.20 and ERCO 1.19.
-- **Q3:** use the zone-level page for the DA vs RT gap and the cost of miss hours. Node level is optional (2024+).
-  - **The gap:** in New York City miss hours, real-time prices run $6.64/MWh above day-ahead on average; in normal hours they run $0.61 below.
-  - **The cost proxy:** mis-forecast MW × the price gap comes to about $10,800 per miss hour vs $1,500 per normal hour (7×). Long Island is similar.
-- **Q4:** take a screenshot of the live panel during the recording window. It has two tiers:
-  - **Elevated:** above the p90 norm for the same month, hour and temperature regime. About 1 in 6 BA-hours.
-  - **Alert:** 1.5× the norm or more. About 1 in 13 BA-hours.
+## Reconciliation story (slide 10)
 
-  The threshold is `ALERT_RATIO` in `app/queries.py`.
-- **Check:** every number in the deck has an "SQL behind this" query in the app, or a file in `docs/evidence/`.
-  All Q1–Q4 query results were also recomputed on Databricks Gold with independent Spark SQL, and all 66 comparisons match (`docs/evidence/numbers/`, `tools/check_numbers.py`). Re-run it after any SQL change.
+The latest result is **159/159 checks passed** after the final history load
+(`docs/evidence/reconciliation/reconciliation_20261126.*`). The bugs it caught:
 
-### 3. Streamlit polish (stage 4 owner)
+1. A mid-hour Gold window created 2,282 duplicate keys.
+2. An RT filter read 5 minutes past the window end and created partial hours.
+3. Alerts that Gold had cleared stayed in Snowflake, because exports carry only rows that exist.
+4. A PRIMARY KEY made `LOCAL_HOUR` NOT NULL and rejected the norm's fallback rows.
 
-- **Scope:** chart titles and units, wording, colours, the About page. Do not change the SQL files without re-running `pytest tests/test_app.py`.
-- **Deploy:** run `snow streamlit deploy gridwatch_app --replace -c gridwatch` from `app/`.
-
-### 4. EDA write-up (stage 2 owner)
-
-- **Source:** `docs/evidence/eda/eda.json`, produced by the batch `eda` step.
-- **Deliverable:** 4–6 charts or tables on shape, distributions, missing values, outliers and surprises.
-- **Surprises already found** (all in `eda.json`):
-  - LDWP/SPA forecast errors above 300 %. Seven BAs (PSEI −36 %, FPC, PSCO, FMPP, SEC, WACM, GVL) carry a persistent bias and are flagged `dq_suspect`.
-  - SEC reports 9,267 hours of non-positive demand.
-  - 91 % of look-ahead RT prices are revised after first sight, vs 0.2 % of prices first seen after the fact.
-  - The DST fall-back day has 25 zone-hours with 0 duplicate keys.
-  - NYISO congestion has the opposite sign: the regression slope is −1.000.
-  - NOAA station vs ERA5 temperature over 3.38 M point-hours: mean difference −0.10 °F, mean absolute 2.29 °F, correlation 0.985.
-  - EIA NYIS demand vs the sum of NYISO zone loads: median difference 0.32 % over 98,497 hours (`docs/evidence/lake/cross_source.json`).
-
-### 5. Data model slide and reconciliation story (stage 3 owner)
-
-- **Grain:** show why `FACT_BA_HOUR` is the grain (BA × hour) and how SCD2 works in Cloud SQL and in `DIM_BA` / `BRIDGE_BA_WEATHER`. The evidence is in `docs/evidence/cloudsql/`.
-- **SCD2 examples from the real data:**
-  - 12 BAs retired between 2015 and 2026, for example OVEC (2018) and WACM / WAUW (2026-04). They keep a closed version; `IS_LATEST` still labels their history.
-  - Three offshore wind price nodes (Empire Wind 1-1/1-2, Sunrise Wind) first appeared on 2026-11-23.
-  - Evidence: `docs/evidence/scd2/price_node_lifecycle.csv`.
-- **Reconciliation:** the latest result is **159/159 checks passed** after the final history load (`docs/evidence/reconciliation/reconciliation_20261126.*`). Tell the story of the bugs it caught:
-  1. A mid-hour Gold window created 2,282 duplicate keys.
-  2. An RT filter read 5 minutes past the window end and created partial hours.
-  3. Alerts that Gold had cleared stayed in Snowflake, because exports carry only rows that exist.
-  4. A PRIMARY KEY made `LOCAL_HOUR` NOT NULL and rejected the norm's fallback rows.
-
-  Each one now has a fix and a guard. `docs/interfaces.md` ("Exports") explains how revisions are reconciled.
-
-### 6. Optional
-
-- A live NWS observation poller for the Q4 panel. It needs a 4th Cloud Scheduler job, about $0.10/month.
-- An architecture diagram as an image for the deck, from the ASCII version in `README.md`.
-- A data dictionary page built from `docs/interfaces.md`.
+Each one now has a fix and a guard. `docs/interfaces.md` ("Exports") explains how revisions are
+reconciled.
 
 ## Recording day (Dec 5) checklist
 
-1. Sign in to gcloud if needed (`gcloud auth login`; the scripts stop early when it has expired). Then run `tools\gcp\status.ps1`: all schedulers ENABLED, 0 failed executions.
-2. Set the Snowflake task to every 15 minutes:
+1. **The day before:** check that Databricks runs (`databricks jobs list-runs --job-id <gridwatch-stream id> -p <profile>`). Free Edition stops new runs for the day once its usage limit is hit (it did on Nov 29, see `docs/plan.md`). Record early in the UTC day and avoid ad-hoc SQL-warehouse queries before the recording.
+2. Sign in to gcloud if needed (`gcloud auth login`; the scripts stop early when it has expired). Then run `tools\gcp\status.ps1`: all schedulers ENABLED, 0 failed executions.
+3. Set the Snowflake task to every 15 minutes:
    ```
    python -m models.snowflake.deploy apply --files 05 --var "TASK_SCHEDULE=15 MINUTE"
    ```
    Then run `ALTER TASK GRIDWATCH.OPS.LOAD_ALL_TASK RESUME`.
-3. Start Cloud SQL: `gcloud sql instances patch gridwatch-ref --activation-policy=ALWAYS`.
-4. Record the demo.
-5. Export the evidence (what each one proves: `docs/evidence/README.md`):
+4. Start Cloud SQL: `gcloud sql instances patch gridwatch-ref --activation-policy=ALWAYS`.
+5. Fresh screenshots for slide 14: run the app locally against Snowflake
+   (`SNOWFLAKE_CONNECTION=gridwatch_ro`, port 8517), then `python tools/app_screenshots.py`
+   (needs `pip install playwright`; it uses the installed Chrome).
+6. Record the demo (run sheet at the end of the scripts file).
+7. Export the evidence (what each one proves: `docs/evidence/README.md`):
    - `tools\gcp\export_evidence.ps1 -Freshness 30d`, then `$env:GRIDWATCH_EVIDENCE_DIR = 'final'; python tools/summarize_stream_evidence.py` (PowerShell)
    - `python tools/export_lake_evidence.py`
    - `python tools/export_warehouse_evidence.py`
    - `python tools/reconcile.py`
    - `python tools/check_numbers.py`
-6. Teardown:
+8. Rebuild the deck from the new evidence and export it: `python tools/build_final_deck.py`, then
+   `tools\export_deck.ps1 docs\checkin\final\GridWatch_Final.pptx data\deck\final_png`. Commit
+   the evidence, then `tools\package_submission.ps1` builds the zip (repo at HEAD + deck, PDF,
+   scripts; no data).
+9. Teardown:
    - `tools\gcp\99_teardown.ps1 -DryRun`, then without `-DryRun`. This pauses the schedulers, stops Cloud SQL, pauses the Databricks stream, and suspends the Snowflake task and warehouse.
    - After the video is submitted: `-Delete -DryRun` lists what would go; then `-Delete` (it asks for `DELETE`).
    - Optional DROPs: the commented section of `models/snowflake/99_teardown.sql`.
