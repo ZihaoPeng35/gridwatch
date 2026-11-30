@@ -3,6 +3,21 @@
 When, where and in what weather do U.S. day-ahead electricity demand forecasts miss? What does a
 miss cost? And can we flag misses live?
 
+**Who has the problem.** Day-ahead planners and reliability engineers at the 60 U.S. balancing
+authorities (BAs), and New York market participants who buy power a day ahead. Every day they
+commit power plants against a day-ahead demand forecast. A miss high wastes committed plants; a
+miss low forces real-time purchases, emergency actions or load shed.
+
+**What a good answer changes.** Planners know where, when and in what weather to hold extra
+reserve, see an unusual miss while the day is running, and know where a better forecast pays.
+
+| Question | Where it is answered |
+|---|---|
+| Q1 Where & when: which BAs miss most, by season, hour and temperature regime, 2015–2026 | app page "Q1 Where & when", `app/sql/q1_*.sql` |
+| Q2 Why: how much of a miss follows the weather forecast's own error | "Q2 Why", `app/sql/q2_*.sql` |
+| Q3 Cost: in New York, the day-ahead vs real-time price gap and its cost in miss hours | "Q3 Cost", `app/sql/q3_*.sql` |
+| Q4 Now: a live panel that alerts when the error beats that BA's norm for similar weather | "Q4 Live panel", `app/sql/q4_*.sql` |
+
 This is the final project of Team 5 "Jet2 Holiday" for ADSP 31011 Cloud-Native Data Engineering
 (UChicago, Autumn 2026).
 - Project context and rules: [`CLAUDE.md`](CLAUDE.md)
@@ -124,9 +139,15 @@ python -m venv .venv
 
 ## Data sources and attribution
 
-- U.S. Energy Information Administration, Hourly Electric Grid Monitor (EIA-930). Public domain.
-  "Source: U.S. Energy Information Administration".
-- NYISO public market data. Used academically with attribution; raw files are not redistributed.
-- Open-Meteo (CC BY 4.0, attribution required); National Weather Service (public domain).
-- NOAA National Centers for Environmental Information, Integrated Surface Database (ISD-Lite). Public domain.
-- U.S. Census Bureau city and town population estimates and the Gazetteer files (public domain).
+**No data is in this repository or in the submission zip** (`data/` is gitignored, and NYISO raw
+files must not be redistributed). Everything is fetched from the public sources below: the
+pollers for the live feeds, and the backfill job (`tools\gcp\10_backfill_all.ps1`) for history,
+both into Cloud Storage. Reference data is built by `models/reference/`.
+
+| Source | What we use | Where it comes from | How we get it | Rights |
+|---|---|---|---|---|
+| U.S. Energy Information Administration, Hourly Electric Grid Monitor (EIA-930) | Demand and day-ahead forecast per BA, hourly, 2015-07 → | Bulk: `https://www.eia.gov/electricity/gridmonitor/sixMonthFiles/`; live: `https://api.eia.gov/v2/electricity/rto/region-data/` | Backfill of the half-year BALANCE files; hourly poller on the API (free key in Secret Manager), re-reading 48 h | Public domain. "Source: U.S. Energy Information Administration" |
+| NYISO public market data | 5-min load (`pal`), real-time and day-ahead LBMP (zones, generator nodes), day-ahead load forecast (`isolf`) | `http://mis.nyiso.com/public/csv/{folder}/{YYYYMMDD}{suffix}.csv` and the monthly zips | 5-min poller on the daily files; backfill from the monthly zips (nodal prices 2024 → loaded; the full history since 2005 is ~12 GB zipped, ~1 B rows) | Publicly posted, no license: academic use with attribution; raw files are not redistributed |
+| NOAA NCEI Integrated Surface Database (ISD-Lite) | Hourly station temperature at 120 weather points, 2015 → | `https://noaa-isd-pds.s3.amazonaws.com/isd-lite/` | Backfill | Public domain |
+| Open-Meteo | ERA5 actual and archived GFS day-ahead forecast temperature, 2023-07 → | `https://archive-api.open-meteo.com/v1/archive`, `https://previous-runs-api.open-meteo.com/v1/forecast` | Backfill under the free per-IP quota | CC BY 4.0, attribution required |
+| U.S. Census Bureau | City population estimates and the place Gazetteer, for the BA weather weights | `https://www2.census.gov/programs-surveys/popest/datasets/`, `https://www2.census.gov/geo/docs/maps-data/data/gazetteer/` | Download (`models/reference/`); weights kept with SCD2 in Cloud SQL | Public domain |

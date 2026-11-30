@@ -1,7 +1,7 @@
 """PostgreSQL connections for the ref schema (pg8000; optionally the Cloud SQL Python Connector).
 
 Environment (never put credentials in code or on the command line):
-    GRIDWATCH_PG_DSN        postgresql://user:password@host:port/db   (tests, local Postgres)
+    GRIDWATCH_PG_DSN        a PostgreSQL URL (tests, local Postgres; kept in env only)
     GRIDWATCH_PG_INSTANCE   <project>:<region>:<instance>  -> Cloud SQL Python Connector (TLS + IAM,
                             no authorized networks needed); uses the USER/PASSWORD/DB below
     GRIDWATCH_PG_HOST, GRIDWATCH_PG_PORT (5432), GRIDWATCH_PG_DB (gridwatch),

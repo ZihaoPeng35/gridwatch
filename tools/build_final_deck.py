@@ -37,7 +37,11 @@ OUT_DIR = ROOT / "docs" / "checkin" / "final"
 OUT = OUT_DIR / "GridWatch_Final.pptx"
 OUT_SCRIPTS = OUT_DIR / "GridWatch_Final_scripts.md"
 SCREENS = ROOT / "data" / "deck" / "screens"
-WPM = 140  # speaking pace used for the timing estimates
+WPM = 120  # speaking pace for the timings: non-native speakers, with pauses
+# The full NYISO nodal history, measured from the source (tools/validate_sources.py, Oct 26;
+# docs/plan.md "Data scope"): 261 monthly zips, ~12 GB zipped, ~63 GB raw, ~1 B rows.
+NODAL_HISTORY_GB_ZIPPED = 12
+NODAL_HISTORY_GB_RAW = 63
 CUE = re.compile(r"\[[^\]]*\]")  # [DEMO ...] cues in the notes
 
 NAVY = RGBColor(0x12, 0x24, 0x38)
@@ -123,6 +127,8 @@ KPIS = rows(Q + "overview_kpis.csv")[0]
 LIVE = rows(Q + "q4_live.csv")
 BAS = rows(Q + "list_bas.csv")
 NODES = rows("scd2/price_node_lifecycle.csv")
+WH_SUMMARY = jload("warehouse/summary.json")
+Q1_NY_SQL = ROOT / "app" / "sql" / "q1_ny_zones.sql"
 N_TESTS = sum(
     line.startswith("def test_")
     for f in (ROOT / "tests").glob("test_*.py")
@@ -140,6 +146,10 @@ def derive() -> dict:
     d["unchanged"], d["not_published"] = sc.get("unchanged", 0), sc.get("not_published", 0)
     d["poll_errors"] = sc.get("error", 0)
     d["lag_min"] = round(ST["pal_lag_seconds_median"] / 60)
+    d["eia_lag_min"] = round(ST["eia_lag_seconds_median"] / 60)
+    secs = sorted(q["seconds"] for q in WH_SUMMARY["queries"])
+    d["n_queries"], d["q_median"], d["q_max"] = len(secs), statistics.median(secs), secs[-1]
+    d["q_sql_lines"] = len(Q1_NY_SQL.read_text(encoding="utf-8").splitlines())
     d["gcs_objects"] = ST["gcs_raw_objects"] + ST["gcs_normalized_objects"]
     d["gcs_gb"] = ST["gcs_bytes_total"] / 1e9
     d["stream_days"] = (
@@ -171,8 +181,12 @@ def derive() -> dict:
     ov = EDA["distributions"]["abs_pct_error_overall"][0]
     qs = dict(zip(EDA["quantiles"], ov["quantiles"], strict=True))
     d["ape_p50"], d["ape_p90"], d["ape_p99"] = qs[0.5], qs[0.9], qs[0.99]
+    d["ape_quantiles"], d["ape_mean"] = ov["quantiles"], float(ov["mean"])
+    d["n_profiled"] = int(ov["n_hours"])
+    d["silver_tables"] = sum(LAYER_OF[t] == "silver" for t in LAYERS)
     out = EDA["outliers"]["ba_hour_outliers"][0]
     d["outlier_share"] = float(out["outlier_share"])
+    d["over_100"] = int(out["n_error_over_100pct"])
     d["suspects"] = EDA["highlights"]["dq_suspect_bas"]
     sus = {r["ba_code"]: float(r["bias_pct"]) for r in EDA["surprises"]["dq_suspect_bas"]}
     d["worst_suspect"] = min(d["suspects"], key=lambda b: sus.get(b, 0))
@@ -205,6 +219,8 @@ def derive() -> dict:
     d["nodes_closed"] = sum(r["VALID_TO"] < "9999" for r in NODES)
     newest = max(NODES, key=lambda r: r["VALID_FROM"])
     d["newest_node_date"] = newest["VALID_FROM"][:10]
+    nd = _ts(newest["VALID_FROM"][:10] + "T00:00:00")
+    d["newest_node_spoken"] = f"{nd:%B} {nd.day}"
     d["newest_nodes"] = [
         r["NODE_NAME"] for r in NODES if r["VALID_FROM"][:10] == d["newest_node_date"]
     ]
@@ -289,6 +305,11 @@ def spoken_band(label: str) -> str:
     if s.startswith("<"):
         return f"less than {s[1:]} degrees"
     return s.replace("-", " to ") + " degrees"
+
+
+def spoken_m(n) -> str:
+    """307_100_000 -> '307 million' (easier to say than '307.1 M')."""
+    return f"{float(n) / 1e6:,.0f} million"
 
 
 def hour_label(h: int) -> str:
@@ -552,126 +573,178 @@ def s_title(deck: Deck, d: dict):
          "Sources: U.S. Energy Information Administration (EIA-930); NYISO public market data; "
          "Open-Meteo (CC BY 4.0); NOAA ISD; U.S. Census Bureau.", size=11, color=GREY)  # fmt: skip
     deck.notes(s,
-        "Hi, we are Team 5. Our project is GridWatch. Every day the balancing authorities that "
-        "run the U.S. grid commit power plants against a day-ahead demand forecast. When the "
-        "weather makes that forecast miss, someone pays. GridWatch measures when, where and in "
-        "what weather those forecasts miss, what a miss costs in New York, and it flags misses "
-        "live. Each of us owns one stage of the pipeline and will present it: I am Edgar and I "
-        "built the real-time streaming; Lewen built the historical batch and the lakehouse; "
-        "Wenyu built the operational store and the dimensional model; and Xuefei built the "
-        "analytics and the serving layer.")  # fmt: skip
+        "Hi, we are Team 5, and our project is GridWatch. Each of us built one stage of the "
+        "pipeline and will present it. I am Edgar, and I built the streaming. Lewen built the "
+        "lakehouse, Wenyu built the data model, and Xuefei built the analytics and the "
+        "app.")  # fmt: skip
 
 
 def s_problem(deck: Deck, d: dict):
-    s = deck.slide("edgar", "Grid operators commit plants a day ahead, against a forecast")
+    s = deck.slide("edgar", "The problem: day-ahead forecasts miss, and someone pays")
+    cards = [
+        ("WHO HAS IT", f"Day-ahead planners and reliability engineers at the {d['active_bas']} "
+                       "U.S. balancing authorities, and New York market participants who buy "
+                       "power a day ahead."),
+        ("WHY IT MATTERS", "Every day plants are committed against a forecast. A miss high "
+                           "wastes committed plants; a miss low forces real-time purchases, "
+                           "emergency actions or load shed."),
+        ("WHAT A GOOD ANSWER CHANGES", "Planners know where, when and in what weather to hold "
+                                       "extra reserve, see an unusual miss while the day is "
+                                       "running, and know where a better forecast pays."),
+    ]  # fmt: skip
+    for i, (head, body) in enumerate(cards):
+        y = 1.55 + i * 1.72
+        box(s, 0.6, y, 5.6, 1.58, fill=NAVY)
+        text(s, 0.82, y + 0.14, 5.2, 0.32, head, size=12, bold=True, color=AMBER)
+        text(s, 0.82, y + 0.5, 5.2, 1.05, body, size=13.5, color=WHITE)
     qs = [
         ("Q1", "Where & when", "Which operators miss most, by season, hour and temperature, "
                                "2015–2026?"),
         ("Q2", "Why", "How much of a miss follows the weather forecast's own error?"),
-        ("Q3", "Cost", "In New York, how far apart are day-ahead and real-time prices in miss "
-                       "hours?"),
-        ("Q4", "Now", "Compare real-time load to the forecast and alert when the error beats "
-                      "that operator's norm for similar weather."),
+        ("Q3", "Cost", "In New York, what does a miss cost, from the day-ahead vs real-time "
+                       "price gap?"),
+        ("Q4", "Now", "Alert live when the error beats that operator's norm for similar "
+                      "weather."),
     ]  # fmt: skip
     for i, (q, head, body) in enumerate(qs):
-        x, y = 0.6 + (i % 2) * 3.55, 1.55 + (i // 2) * 2.05
-        box(s, x, y, 3.42, 1.9, fill=CARD)
-        text(s, x + 0.2, y + 0.15, 1.0, 0.5, q, size=26, bold=True, color=AMBER)
-        text(s, x + 1.05, y + 0.2, 2.2, 0.45, head, size=18, bold=True)
-        text(s, x + 0.2, y + 0.75, 3.05, 1.1, body, size=13)
-    rx, rw = 7.95, 4.78
-    text(s, rx, 1.5, rw, 0.4, "Four public sources, joined on the hour", size=16, bold=True,
-         color=BLUE)  # fmt: skip
-    srcs = [
-        ("EIA-930", f"{d['n_bas']} balancing authorities since 2015 ({d['active_bas']} today): "
-                    "hourly demand and day-ahead forecast, live through API v2"),
-        ("NYISO", "5-minute load and real-time prices, day-ahead prices and load forecast, "
-                  "11 zones and ~750 price nodes"),
-        ("Weather", "NOAA ISD stations, ERA5 reanalysis and the archived GFS day-ahead "
-                    "temperature forecast (Open-Meteo)"),
-        ("Census", "City populations, to weight each operator's weather points"),
-    ]  # fmt: skip
-    for i, (name, body) in enumerate(srcs):
-        y = 1.95 + i * 0.98
-        box(s, rx, y, rw, 0.86, fill=NAVY)
-        text(s, rx + 0.18, y, 1.25, 0.86, name, size=15, bold=True, color=AMBER,
-             anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
-        text(s, rx + 1.45, y, rw - 1.6, 0.86, body, size=12, color=WHITE,
-             anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
-    text(s, 0.6, 5.85, 12.1, 0.9,
-         [[("Why it matters  ", {"bold": True, "color": BLUE}),
-           ("A forecast that misses high wastes committed plants; one that misses low forces "
-            "real-time purchases or emergency actions. Knowing where and in what weather misses "
-            "happen tells an operator when to hold extra reserve.", {})]],
-         size=14)  # fmt: skip
+        x, y = 6.55 + (i % 2) * 3.13, 1.55 + (i // 2) * 2.6
+        box(s, x, y, 3.03, 2.45, fill=CARD)
+        text(s, x + 0.2, y + 0.15, 1.0, 0.55, q, size=28, bold=True, color=AMBER)
+        text(s, x + 0.2, y + 0.78, 2.7, 0.4, head, size=17, bold=True)
+        text(s, x + 0.2, y + 1.2, 2.68, 1.2, body, size=13)
     deck.notes(s,
-        "We ask four questions. Q1: which operators miss most, and in which season, hour and "
-        "temperature. Q2: how much of a miss is the weather forecast's own fault. Q3: in New "
-        "York, what a miss costs, using the gap between day-ahead and real-time prices. And Q4: "
-        "a live panel that compares real-time load with the forecast and alerts when the error "
-        "is unusual for that operator in similar weather. We join four public sources on the "
-        "hour: EIA's grid monitor for every balancing authority, NYISO's five-minute load and "
-        "prices, three kinds of temperature data, and Census populations to weight the weather "
-        "points.")  # fmt: skip
+        f"Every day, the {d['active_bas']} U.S. grid operators plan their power plants with a "
+        f"day-ahead demand forecast. When the forecast is wrong, someone pays. Our audience is "
+        f"the planners at these operators. A good answer tells them where, when and in what "
+        f"weather to keep extra reserve. So we ask four questions: where and when do forecasts "
+        f"miss, why, what does a miss cost, and can we see it live?")  # fmt: skip
+
+
+def s_sources(deck: Deck, d: dict):
+    s = deck.slide("edgar", "Five public sources: big, live, and revised after the fact")
+    heads = ["Source", "What we use", "Size and rate", "How we get it", "Rights", "The hard part"]
+    widths = [1.35, 2.35, 2.75, 2.3, 1.35, 2.05]
+    rows_ = [
+        ("EIA-930", f"Demand and day-ahead forecast, hourly: {d['n_bas']} BAs since 2015, "
+                    f"{d['active_bas']} today",
+         f"{millions(LAYERS['eia_ba_hour'])} BA-hours; live ~{fmt_int(ST['eia_records_last'])} "
+         f"records per hourly poll, ~{d['eia_lag_min']} min behind",
+         "Bulk half-year CSVs (backfill job); API v2, key in Secret Manager, re-read 48 h",
+         "Public domain", "Blank cells, outliers, revisions, a day-long API outage"),
+        ("NYISO", "5-min load and real-time prices, day-ahead prices and load forecast; 11 "
+                  "zones, ~750 nodes",
+         f"{millions(LAYERS['nyiso_lbmp_5min'])} 5-min prices loaded; full nodal history "
+         f"~{NODAL_HISTORY_GB_ZIPPED} GB zipped, ~1 B rows; a new interval every 3–5 min, "
+         f"~{d['lag_min']} min behind",
+         "Daily CSVs polled every 5 min; monthly zips for history; no key",
+         "Public, no license: academic use, raw files not shared",
+         "Look-ahead prices rewritten; DST; Eastern-date file names"),
+        ("NOAA ISD", "Hourly station temperature at 120 weather points, 2015 →",
+         f"Part of {millions(LAYERS['weather_hour'])} weather point-hours",
+         "ISD-Lite files from the AWS open-data bucket", "Public domain",
+         "Station gaps; stations ≠ grid cells"),
+        ("Open-Meteo", "ERA5 actual and GFS day-ahead forecast temperature, 2023-07 →",
+         "Same 120 points; free tier < 10,000 calls a day",
+         "Archive and previous-runs APIs, one run per day under the quota", "CC BY 4.0",
+         "Forecast archive starts in 2021; per-IP quota"),
+        ("Census", "City populations (~20,000 places) to weight each BA's weather points",
+         "One CSV + the place gazetteer", "Download; SCD2 weights in Cloud SQL",
+         "Public domain", "Mapping cities to operators"),
+    ]  # fmt: skip
+    x0, y = 0.6, 1.5
+    x = x0
+    for h, w in zip(heads, widths, strict=True):
+        text(s, x + 0.08, y, w - 0.1, 0.32, h.upper(), size=10.5, bold=True, color=BLUE)
+        x += w
+    y += 0.38
+    for i, row in enumerate(rows_):
+        rh = 0.78
+        box(s, x0, y, sum(widths), rh, fill=CARD if i % 2 == 0 else WHITE, line=ICE)
+        x = x0
+        for j, (cell, w) in enumerate(zip(row, widths, strict=True)):
+            text(s, x + 0.08, y + 0.04, w - 0.14, rh - 0.08, cell, size=13 if j == 0 else 10.5,
+                 bold=j == 0, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
+            x += w
+        y += rh + 0.05
+    box(s, x0, y + 0.08, sum(widths), 0.6, fill=NAVY)
+    text(s, x0 + 0.2, y + 0.08, sum(widths) - 0.4, 0.6,
+         [[("Big data, both ways  ", {"bold": True, "color": AMBER}),
+           (f"{millions(d['silver_rows'])} Silver rows (the full nodal history alone is ~1 B rows, "
+            f"~{NODAL_HISTORY_GB_RAW} GB raw), plus a live feed polled every 5 minutes.",
+            {"color": WHITE})]],
+         size=13, anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
+    deck.notes(s,
+        "We use five public sources. EIA gives hourly demand and forecasts for every operator "
+        "since 2015. NYISO gives five-minute load and prices for New York. Its full price "
+        "history is about one billion rows, and we poll it every five minutes. So this is big "
+        "data and streaming. Weather comes from NOAA and Open-Meteo, and the Census gives "
+        "population weights. The hard part: the sources change their data after they publish "
+        "it.")  # fmt: skip
 
 
 def s_architecture(deck: Deck, d: dict):
     s = deck.slide("edgar", "One cloud tool per job, end to end")
     cols = [
         ("INGEST", "Cloud Run jobs", "Docker pollers on Cloud Scheduler: NYISO every 5 min, "
-                                     "EIA hourly", 1),
+                                     "EIA hourly",
+         "short jobs that run to completion; Databricks Free Edition cannot reach these APIs",
+         1),
         ("LAND", "Cloud Storage + Pub/Sub", "raw files under idempotent names; one event per "
-                                           "landed batch", 1),
+                                           "landed batch",
+         "a cheap, durable raw copy; events decouple landing from processing", 1),
         ("TRANSFORM", "Databricks", "Auto Loader + Structured Streaming into Bronze → Silver → "
-                                    "Gold Delta", 2),
-        ("WAREHOUSE", "Snowflake", "star schema GRIDWATCH.DW, MERGE loads, hourly task", 3),
+                                    "Gold Delta",
+         "Spark streaming and Delta MERGE at 300 M rows, on a free tier", 2),
+        ("WAREHOUSE", "Snowflake", "star schema GRIDWATCH.DW, MERGE loads, hourly task",
+         "SQL for analysts; an XSMALL warehouse that suspends after 60 s", 3),
         ("SERVE", "Streamlit + Claude", "app on the warehouse; Claude over a read-only MCP "
-                                        "server", 4),
+                                        "server",
+         "runs next to the data; MCP gives Claude guarded, read-only access", 4),
     ]  # fmt: skip
-    cw, gap, y0, ch = 2.22, 0.25, 1.75, 2.55
+    cw, gap, y0, ch = 2.22, 0.25, 1.5, 3.05
     stage_color = {1: AMBER, 2: BLUE, 3: GREEN, 4: RED}
-    for i, (job, tool, body, stage) in enumerate(cols):
+    for i, (job, tool, body, why, stage) in enumerate(cols):
         x = 0.6 + i * (cw + gap)
         box(s, x, y0, cw, ch, fill=NAVY)
-        text(s, x + 0.18, y0 + 0.15, cw - 0.36, 0.3, job, size=11, bold=True, color=AMBER)
-        text(s, x + 0.18, y0 + 0.45, cw - 0.36, 0.75, tool, size=17, bold=True, color=WHITE)
-        text(s, x + 0.18, y0 + 1.25, cw - 0.36, 1.25, body, size=12, color=ICE)
+        text(s, x + 0.18, y0 + 0.13, cw - 0.36, 0.3, job, size=11, bold=True, color=AMBER)
+        text(s, x + 0.18, y0 + 0.42, cw - 0.36, 0.7, tool, size=16, bold=True, color=WHITE)
+        text(s, x + 0.18, y0 + 1.12, cw - 0.36, 0.95, body, size=11.5, color=ICE)
+        text(s, x + 0.18, y0 + 2.02, cw - 0.36, 1.0,
+             [[("Why  ", {"bold": True, "color": AMBER}), (why, {"color": WHITE})]],
+             size=10.5)  # fmt: skip
         box(s, x, y0 + ch + 0.08, cw, 0.1, fill=stage_color[stage], shape=MSO_SHAPE.RECTANGLE)
         if i < len(cols) - 1:
             arrow(s, x + cw + 0.02, y0 + ch / 2, x + cw + gap - 0.02, y0 + ch / 2)
-    # operational store under TRANSFORM/WAREHOUSE
-    ox, oy, ow, oh = 0.6 + 2 * (cw + gap) + 0.6, 5.0, 3.1, 1.05
+    ox, oy, ow, oh = 0.6 + 2 * (cw + gap) + 0.6, 5.05, 3.1, 1.25
     box(s, ox, oy, ow, oh, fill=CARD, line=GREEN)
     text(s, ox + 0.18, oy + 0.08, ow - 0.3, 0.3, "OPERATIONAL STORE", size=11, bold=True,
          color=GREEN)  # fmt: skip
-    text(s, ox + 0.18, oy + 0.36, ow - 0.3, 0.65,
-         "Cloud SQL PostgreSQL: reference data (BAs, zones, nodes, weather weights) with SCD2",
-         size=11.5)  # fmt: skip
+    text(s, ox + 0.18, oy + 0.36, ow - 0.3, 0.88,
+         ["Cloud SQL PostgreSQL: reference data (BAs, zones, nodes, weather weights).",
+          [("Why  ", {"bold": True, "color": GREEN}),
+           ("a normalized source of truth, with SCD2 history.", {})]],
+         size=11)  # fmt: skip
     arrow(s, ox + 0.5, oy, ox + 0.5, y0 + ch + 0.2, color=GREEN)
     arrow(s, ox + ow - 0.5, oy, ox + ow - 0.5, y0 + ch + 0.2, color=GREEN)
-    text(s, 0.6, 5.0, 5.4, 1.2,
+    text(s, 0.6, 5.0, 5.4, 1.3,
          [[("Deploy  ", {"bold": True, "color": BLUE}),
            ("GitHub Actions: ruff + pytest on every push, then Docker image → Artifact Registry "
             "→ Cloud Run (keyless, Workload Identity).", {})],
-          [("Scale  ", {"bold": True, "color": BLUE}),
-           (f"{millions(d['silver_rows'])} Silver rows; {fmt_int(d['gcs_objects'])} files "
-            f"({d['gcs_gb']:.1f} GB) landed by the live stream.", {})]],
-         size=12.5, space_after=6)  # fmt: skip
+          [("Re-deploy  ", {"bold": True, "color": BLUE}),
+           ("every resource, DDL and job is a script in the repo (README, in order).", {})]],
+         size=12, space_after=6)  # fmt: skip
     legend = [(AMBER, "Stage 1 Edgar"), (BLUE, "Stage 2 Lewen"), (GREEN, "Stage 3 Wenyu"),
               (RED, "Stage 4 Xuefei")]  # fmt: skip
     for i, (c, lab) in enumerate(legend):
         x = 0.6 + i * 1.75
-        box(s, x, 6.5, 0.3, 0.14, fill=c, shape=MSO_SHAPE.RECTANGLE)
-        text(s, x + 0.38, 6.42, 1.35, 0.3, lab, size=10.5, color=GREY)
+        box(s, x, 6.55, 0.3, 0.14, fill=c, shape=MSO_SHAPE.RECTANGLE)
+        text(s, x + 0.38, 6.47, 1.35, 0.3, lab, size=10.5, color=GREY)
     deck.notes(s,
-        "Here is the whole pipeline: one tool per job. Cloud Scheduler starts our Docker pollers "
-        "as Cloud Run jobs: NYISO every five minutes, EIA every hour. They land raw files in "
-        "Cloud Storage and announce each batch on Pub/Sub. Databricks picks the files up with "
-        "Auto Loader and Structured Streaming and builds Bronze, Silver and Gold Delta tables. "
-        "Gold is exported to Snowflake, where a star schema serves the Streamlit app and Claude "
-        "through an MCP server. Reference data with full history lives in Cloud SQL. GitHub "
-        "Actions tests every push and deploys the pollers without any stored keys. The coloured "
-        "bars show who owns which stage.")  # fmt: skip
+        "This is our pipeline, and each tool has one job. Cloud Run runs our pollers on a "
+        "schedule. Raw files go to Cloud Storage, and Pub/Sub announces each new file. "
+        "Databricks cleans and joins the data with Spark. Cloud SQL keeps the reference data "
+        "with its history. Snowflake is the warehouse, and the app and Claude read from it. "
+        "GitHub Actions tests and deploys every change.")  # fmt: skip
 
 
 def s_streaming(deck: Deck, d: dict):
@@ -714,18 +787,14 @@ def s_streaming(deck: Deck, d: dict):
          "checkpoint makes each run pick up exactly where the last one stopped.",
          size=11, color=GREY)  # fmt: skip
     deck.notes(s,
-        f"The stream works in five steps. Each poll is a conditional GET, so an unchanged file "
-        f"costs one 304. A file is named by its content hash, so a retry or a re-run cannot "
-        f"create a duplicate. Each landed batch becomes one Pub/Sub event, and a sync job copies "
-        f"it into the Databricks volume. Databricks Free Edition only allows availableNow "
-        f"triggers, so the Structured Streaming job runs every fifteen minutes from its "
-        f"checkpoint and MERGEs into Silver. Over {d['stream_days']:.1f} days we made "
-        f"{fmt_int(d['polls'])} polls in {fmt_int(ST['executions'])} runs with "
-        f"{ST['executions_failed']} failures; {fmt_int(d['landed'])} brought a new version. "
-        f"Five-minute load reaches us about {d['lag_min']} minutes after real time, which is "
-        f"NYISO's own posting delay. [DEMO, optional, about 30 s: the GCP console with the "
-        f"poller's Cloud Run executions every 5 minutes, then the Databricks Jobs page with "
-        f"gridwatch-stream runs every 15 minutes.]")  # fmt: skip
+        f"Here is the stream. Every five minutes, a poller downloads the new NYISO files. Each "
+        f"file is named by its content, so a retry never makes a duplicate. Every fifteen "
+        f"minutes, Databricks reads only the new files, starting from a checkpoint. In "
+        f"{d['stream_days']:.0f} days we ran {fmt_int(ST['executions'])} times with "
+        f"{ST['executions_failed']} failures, and the data reached us about {d['lag_min']} "
+        f"minutes after real time. [DEMO, about 30 s: the GCP console with the Cloud Run "
+        f"executions every 5 minutes, then the Databricks Jobs page with gridwatch-stream runs "
+        f"every 15 minutes.]")  # fmt: skip
 
 
 def s_revisions(deck: Deck, d: dict):
@@ -772,16 +841,11 @@ def s_revisions(deck: Deck, d: dict):
             "the 48 h re-read refilled the gap with no manual step.", {})]],
          size=12, color=WHITE, space_after=6)  # fmt: skip
     deck.notes(s,
-        f"The most important lesson of the stream: never treat a row as final. NYISO publishes "
-        f"real-time prices for intervals that have not happened yet, and then rewrites them: "
-        f"{pct(d['la_changed'], 0)} of those prices changed after we first saw them, against "
-        f"{pct(d['after_changed'], 1)} of prices first seen after the fact. EIA revises too: "
-        f"{pct(d['eia_revised'] / d['eia_keys'], 0)} of live BA-hours changed after first "
-        f"posting. So every table keys on entity and interval and MERGEs, latest revision wins. "
-        f"Sources also fail. On November 26 EIA's API was down most of the day. That exposed a "
-        f"bug of ours: the retries could outlast the Cloud Run timeout. We added a deadline, "
-        f"verified it live, and when EIA came back our 48-hour re-read refilled the gap by "
-        f"itself. Now Lewen will show what happens inside Databricks.")  # fmt: skip
+        f"Our biggest lesson: data is never final. NYISO changes {pct(d['la_changed'], 0)} of "
+        f"its early prices later, and EIA also changes old hours. So we always keep the newest "
+        f"version of each row, with a MERGE. Sources also break. On November 26, the EIA "
+        f"service was down for most of a day. We added a time limit to our retries, and when "
+        f"EIA came back, the missing hours filled in by themselves. Now, Lewen.")  # fmt: skip
 
 
 def s_lakehouse(deck: Deck, d: dict):
@@ -824,81 +888,106 @@ def s_lakehouse(deck: Deck, d: dict):
             f"{fmt_int(d['history_files'])} history files.", {})]],
          size=12, space_after=5)  # fmt: skip
     deck.notes(s,
-        f"Thanks Edgar. Inside Databricks we use the medallion pattern. Bronze keeps every file "
-        f"exactly as fetched, every revision included: {millions(d['bronze_rows'])} rows. Silver "
-        f"has one row per natural key in UTC, latest revision wins: "
-        f"{millions(d['silver_rows'])} rows, most of them five-minute nodal prices. The "
-        f"important design choice is that the history backfill and the live stream MERGE into "
-        f"the same Silver tables on the same key, so history and live data can never disagree. "
-        f"Gold holds the answers: forecast error per BA-hour and per zone-hour, joined with "
-        f"weather, plus the p90 error norms that drive the alerts. The backfill read "
-        f"{fmt_int(d['history_files'])} history files in chunks of a year or a month. Free "
-        f"Edition can stop a run when its usage limit is hit, so every file is logged once it "
-        f"reaches Bronze: a killed run loses at most one chunk, resumes there, and never reads "
-        f"a file twice, and the Silver MERGE makes a re-run a no-op. Two classic traps: "
-        f"daylight saving time, where we resolved {fmt_int(d['dst_resolved'])} repeated "
-        f"fall-back rows with the EST/EDT column, and checked it: each of the "
-        f"{d['dst_fall_days']} fall-back days has 25 hours and each of the "
-        f"{d['dst_spring_days']} spring-forward days 23. And duplicates: "
-        f"{fmt_int(d['deduped'])} removed on the natural key.")  # fmt: skip
+        f"Thank you, Edgar. In Databricks we use three layers. Bronze keeps every file as it "
+        f"came, about {spoken_m(d['bronze_rows'])} rows. Silver keeps one clean row per key, "
+        f"about {spoken_m(d['silver_rows'])} rows. Gold has the answers, like the forecast "
+        f"error per hour. The history and the live stream write into the same Silver tables, "
+        f"so they always agree. The history load runs in small chunks, so if a run stops, it "
+        f"starts again where it stopped. We also handle time zones: when the clocks go back, "
+        f"one hour repeats, and we keep both hours.")  # fmt: skip
 
 
 def s_eda(deck: Deck, d: dict):
-    s = deck.slide("lewen", "EDA: what the data looked like before we trusted it")
+    s = deck.slide("lewen", "EDA (1/2): shape, distribution, missing values and outliers")
+    labels = ["p1", "p10", "p25", "p50", "p75", "p90", "p99"]
+    bar_chart(s, 0.45, 1.4, 6.5, 2.85, labels,
+              [("abs % error", [q * 100 for q in d["ape_quantiles"]])],
+              title=f"Hourly abs % error over {millions(d['n_profiled'])} BA-hours: a long "
+                    "right tail",
+              kind=XL_CHART_TYPE.COLUMN_CLUSTERED, fmt='0.0"%"',
+              point_colors=[AMBER if lab == "p50" else BLUE for lab in labels],
+              vmax=max(d["ape_quantiles"]) * 100 * 1.2, gap=50, label_size=11)  # fmt: skip
     years = [y for y, _, _ in d["blank_years"]]
-    bar_chart(s, 0.45, 1.4, 6.2, 3.2, years,
+    bar_chart(s, 0.45, 4.3, 6.5, 2.6, years,
               [("blank demand", [b * 100 for _, b, _ in d["blank_years"]]),
                ("blank forecast", [f * 100 for _, _, f in d["blank_years"]])],
               title="EIA-930: share of blank cells per year", kind=XL_CHART_TYPE.COLUMN_CLUSTERED,
               fmt='0"%"', colors=(BLUE, AMBER), legend=True, labels=False, gap=60,
               vmax=None, value_axis=True)  # fmt: skip
+    rx, rw = 7.25, 5.5
     cards = [
-        (f"{pct(d['ape_p50'])} · {pct(d['ape_p90'], 0)}",
-         f"median and p90 absolute error per BA-hour; p99 is {pct(d['ape_p99'], 0)}"),
-        (pct(d["outlier_share"]), "of BA-hours miss by more than 50%: reporting errors, "
-                                  "excluded as outliers"),
-        (f"{len(d['suspects'])} BAs", f"carry a persistent bias > 10% (worst "
-                                     f"{d['worst_suspect']}\u00a0"
-                                     f"{signed_pct(d['worst_suspect_bias'])}): "
-                                     "flagged dq_suspect, not ranked"),
+        (f"{millions(d['silver_rows'])} rows", f"profiled in {d['silver_tables']} Silver tables, "
+                                               f"{years[0]}–{years[-1]}: rows, blanks and "
+                                               "duplicates per table and year"),
+        (f"{pct(d['ape_p50'])} vs {pct(d['ape_mean'])}", "median vs mean error: the tail pulls the "
+                                                         "mean up, so we rank by the median and "
+                                                         "the p90"),
+        (pct(d["outlier_share"]), f"of BA-hours miss by more than 50% "
+                                  f"({fmt_int(d['over_100'])} by more than 100%): reporting "
+                                  "errors, excluded as outliers"),
+        (f"{len(d['suspects'])} BAs", f"carry a persistent bias over 10% (worst "
+                                     f"{d['worst_suspect']} "
+                                     f"{signed_pct(d['worst_suspect_bias'])}): flagged "
+                                     "dq_suspect, not ranked"),
     ]  # fmt: skip
     for i, (big, lab) in enumerate(cards):
-        stat(s, 0.6 + i * 2.05, 4.8, 1.95, 2.05, big, lab, big_size=20, big_h=0.55)
-    rx, rw = 6.95, 5.8
-    text(s, rx, 1.45, rw, 0.4, "Surprises, and how each one was checked", size=16, bold=True,
-         color=BLUE)  # fmt: skip
-    sur = [
-        (f"{fmt_int(d['nonpos_hours'])} h", f"of zero or negative demand reported by "
-                                           f"{d['nonpos_ba']}"),
-        (f"{d['cong_slope']:.3f}", "slope of LBMP − losses on congestion: NYISO publishes "
-                                  "congestion with the opposite sign"),
-        (f"r = {d['isd_corr']:.3f}", f"station (NOAA) vs ERA5 temperature over "
-                                     f"{millions(d['isd_n'])} point-hours; mean gap "
-                                     f"{d['isd_mad']:.1f} °F"),
-        (f"{d['cross_median']:.2f}%", f"median gap between EIA's NYIS demand and the sum of "
-                                      f"NYISO's zones, {fmt_int(d['cross_hours'])} hours"),
-        (pct(d["la_changed"], 0), "of look-ahead real-time prices revised later (the stream's "
-                                  "MERGE design)"),
-    ]  # fmt: skip
-    for i, (big, lab) in enumerate(sur):
-        y = 1.92 + i * 0.98
-        box(s, rx, y, rw, 0.86, fill=CARD)
-        text(s, rx + 0.18, y, 1.55, 0.86, big, size=16, bold=True, color=BLUE,
-             anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
-        text(s, rx + 1.8, y, rw - 1.95, 0.86, lab, size=12, anchor=MSO_ANCHOR.MIDDLE)
+        stat(s, rx, 1.5 + i * 1.36, rw, 1.24, big, lab, big_size=22, big_h=0.45)
     deck.notes(s,
-        f"Before trusting any number we explored the data at full scale. About "
-        f"{pct(d['blank_demand_mean'], 0)} of EIA demand and forecast cells are blank, every year. "
-        f"The typical BA-hour misses by {pct(d['ape_p50'])}, the p90 is {pct(d['ape_p90'], 0)}, "
-        f"and {pct(d['outlier_share'])} of hours miss by more than half: those are reporting "
-        f"errors, so we exclude them. {len(d['suspects'])} operators carry a persistent bias over "
-        f"ten percent, so we flag them instead of ranking them. Some surprises: "
-        f"{d['nonpos_ba']} reports {fmt_int(d['nonpos_hours'])} hours of zero or negative "
-        f"demand; NYISO publishes congestion with the opposite sign, a regression slope of "
-        f"exactly minus one; station and reanalysis temperatures agree with a correlation of "
-        f"{d['isd_corr']:.3f}; and EIA's New York demand matches the sum of NYISO's zones within "
-        f"{d['cross_median']:.2f} percent. Wenyu will take it from here into the "
-        f"warehouse.")  # fmt: skip
+        f"Before we trusted the data, we explored it. The top chart shows the forecast error. "
+        f"In a typical hour the error is about {pct(d['ape_p50'], 0)}, but a few hours are much "
+        f"worse. So we use the median, not the average. Hours that miss by more than fifty "
+        f"percent are reporting errors, so we remove them. And {len(d['suspects'])} operators "
+        f"report with a steady bias, so we flag them and do not rank them. The bottom chart "
+        f"shows missing values: about {pct(d['blank_demand_mean'], 0)} of the cells are "
+        f"empty.")  # fmt: skip
+
+
+def s_eda_design(deck: Deck, d: dict):
+    s = deck.slide("lewen", "EDA (2/2): every surprise changed the design")
+    heads = ["Finding", "What we saw", "What we did"]
+    widths = [1.75, 4.45, 5.95]
+    rows_ = [
+        (f"{fmt_int(d['nonpos_hours'])} h", f"of zero or negative demand reported by "
+                                           f"{d['nonpos_ba']}",
+         "The outlier rule and the dq_suspect flag: the BA stays in the data, out of the "
+         "ranking"),
+        (pct(d["blank_demand_mean"], 0), "of EIA demand and forecast cells blank, every year",
+         "A blank hour has no error and is left out of every metric; coverage per year is a "
+         "Data check"),
+        (pct(d["la_changed"], 0), "of look-ahead real-time prices rewritten after first sight",
+         "Key on (entity, interval), MERGE the latest version, keep every sighting in Bronze"),
+        (f"{d['cong_slope']:.3f}", "slope of LBMP − losses on congestion: the sign is reversed",
+         "Components kept as published and documented; Q3 uses the total LBMP"),
+        (f"r = {d['isd_corr']:.3f}", f"station vs ERA5 temperature, yet {d['isd_mad']:.1f} °F "
+                                     "apart on average",
+         "Q2 measures the forecast against ERA5 (grid vs grid); stations only set the regime"),
+        (f"{d['cross_median']:.2f}%", f"median gap, EIA's NYIS vs the sum of NYISO's zones "
+                                      f"({fmt_int(d['cross_hours'])} h)",
+         "The cross-source join is safe; New York detail comes from NYISO's zones"),
+        (f"{d['dst_fall_days']} days", "fall-back days, each with a repeated 1 AM hour",
+         "The EST/EDT column resolves the repeat; keys in UTC; every fall-back day has 25 hours"),
+    ]  # fmt: skip
+    x0, y = 0.6, 1.5
+    x = x0
+    for h, w in zip(heads, widths, strict=True):
+        text(s, x + 0.1, y, w - 0.1, 0.32, h.upper(), size=10.5, bold=True, color=BLUE)
+        x += w
+    y += 0.36
+    for i, row in enumerate(rows_):
+        rh = 0.66
+        box(s, x0, y, sum(widths), rh, fill=CARD if i % 2 == 0 else WHITE, line=ICE)
+        x = x0
+        for j, (cell, w) in enumerate(zip(row, widths, strict=True)):
+            text(s, x + 0.1, y, w - 0.16, rh, cell, size=15 if j == 0 else 11.5, bold=j == 0,
+                 color=BLUE if j == 0 else NAVY, anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
+            x += w
+        y += rh + 0.04
+    deck.notes(s,
+        "Each surprise changed our design. Prices change after they are published, so we "
+        "MERGE the newest version. NYISO's congestion sign is reversed, so we use the total "
+        "price. Station and grid temperatures differ a little, so we compare the forecast with "
+        "grid data, like with like. And EIA and NYISO agree on New York's demand, so we can "
+        "join them safely. Now Wenyu will show the warehouse.")  # fmt: skip
 
 
 def s_model(deck: Deck, d: dict):
@@ -955,15 +1044,11 @@ def s_model(deck: Deck, d: dict):
             "keys; unknown members have SK = −1.", {})]],
          size=13, space_after=4)  # fmt: skip
     deck.notes(s,
-        f"Thanks Lewen. In Snowflake we built a star schema with one fact per question. The core "
-        f"is FACT_BA_HOUR, one balancing authority for one hour, {millions(fr['DW.FACT_BA_HOUR'])} "
-        f"rows. We chose that grain because it is the finest grain at which EIA publishes both "
-        f"demand and the day-ahead forecast, and weather joins at the hour. It answers Q1 and Q2. "
-        f"New York gets a zone-hour fact with prices for the cost question, and the node-price "
-        f"fact holds {millions(fr['DW.FACT_NODE_PRICE_HOUR'])} rows. The live alerts and their "
-        f"norms are facts too. The dimensions marked SCD2 change over time: operators, zones, "
-        f"price nodes and the population weights that map weather to each operator. A fact "
-        f"always joins the version that was valid at its hour.")  # fmt: skip
+        f"Thank you, Lewen. In Snowflake we built a star schema. The main fact table has one "
+        f"row per operator per hour, about {spoken_m(d['fact_rows']['DW.FACT_BA_HOUR'])} rows. "
+        f"We chose this grain because EIA gives demand and the forecast by the hour, and "
+        f"weather also joins by the hour. Around the facts are the dimensions: date, hour, "
+        f"weather and operator. Some of them keep their history with SCD2.")  # fmt: skip
 
 
 def s_scd2(deck: Deck, d: dict):
@@ -1008,15 +1093,65 @@ def s_scd2(deck: Deck, d: dict):
             "operator merges in 2026.", {})]],
          size=12.5)  # fmt: skip
     deck.notes(s,
-        f"The operational side is Cloud SQL: a normalized reference schema for operators, zones, "
-        f"price nodes, weather points and the population weights. Every table is SCD2. A load "
-        f"compares the new file with the current version, closes what changed and inserts the "
-        f"new version, and leaves the rest alone, so it is re-runnable: loading the same files "
-        f"again changed zero rows. This history is real: {d['retired_bas']} operators retired "
-        f"between 2015 and 2026 and keep a closed version, and {d['nodes_new']} price nodes "
-        f"first appeared since 2024, including offshore wind nodes that showed up in the "
-        f"live feed on {d['newest_node_date']}. Because facts join the version valid at their "
-        f"hour, an old chart never changes when an operator merges later.")  # fmt: skip
+        f"The reference data lives in Cloud SQL, in normalized tables. When something changes, "
+        f"we close the old version and add a new one. That is SCD2. This history is real: "
+        f"{d['retired_bas']} operators retired since 2015, and new offshore wind price nodes "
+        f"appeared on {d['newest_node_spoken']}. Old facts still point to the old version, so "
+        f"old charts do not change. And loading the same file twice changes nothing.")  # fmt: skip
+
+
+def s_queries(deck: Deck, d: dict):
+    s = deck.slide("wenyu", "Queries: cross-source joins and windows, answered in about a second")
+    sql = (
+        "WITH sys AS (                        -- EIA-930: the NYISO system, per UTC hour\n"
+        "  SELECT HOUR_START_UTC, ABS_PCT_ERROR AS SYS_APE\n"
+        "  FROM DW.FACT_BA_HOUR WHERE BA_CODE = 'NYIS' AND NOT IS_OUTLIER),\n"
+        "zone AS (                            -- NYISO: 11 load zones, per UTC hour\n"
+        "  SELECT f.ZONE, f.HOUR_START_UTC, f.ABS_PCT_ERROR\n"
+        "  FROM DW.FACT_NYISO_ZONE_HOUR f JOIN DW.DIM_DATE d ON d.DATE_KEY = f.DATE_KEY\n"
+        "  WHERE d.DATE BETWEEN :start_date AND :end_date AND f.ABS_PCT_ERROR <= 0.5),\n"
+        "per_zone AS (\n"
+        "  SELECT z.ZONE, AVG(z.ABS_PCT_ERROR) AS MAPE, AVG(s.SYS_APE) AS SYSTEM_MAPE,\n"
+        "         PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY z.ABS_PCT_ERROR) AS P90_APE\n"
+        "  FROM zone z JOIN sys s ON s.HOUR_START_UTC = z.HOUR_START_UTC  -- cross-source\n"
+        "  GROUP BY z.ZONE)\n"
+        "SELECT ZONE, MAPE, P90_APE, MAPE / SYSTEM_MAPE AS RATIO_TO_SYSTEM,\n"
+        "       RANK() OVER (ORDER BY MAPE DESC) AS RANK_MAPE        -- window\n"
+        "FROM per_zone;"
+    )
+    box(s, 0.6, 1.5, 7.55, 4.0, fill=CARD, line=ICE)
+    tb = text(s, 0.78, 1.65, 7.25, 3.75, sql.split("\n"), size=11.5)
+    for p in tb.text_frame.paragraphs:
+        for r in p.runs:
+            r.font.name = "Consolas"
+            if "--" in r.text:
+                r.font.color.rgb = NAVY
+    text(s, 0.6, 5.65, 7.55, 0.75,
+         f"Simplified from app/sql/q1_ny_zones.sql ({d['q_sql_lines']} lines, with a zone-sum "
+         f"cross-check). All {d['n_queries']} app queries are SQL files with a header: grain, "
+         "binds, why the result is correct; every page shows the SQL it ran.",
+         size=11, color=GREY)  # fmt: skip
+    rx, rw = 8.45, 4.3
+    stat(s, rx, 1.5, rw, 1.5, f"{d['q_median']:.2f} s · {d['q_max']:.2f} s",
+         f"median and slowest of the {d['n_queries']} app queries on an XSMALL warehouse",
+         big_size=24, big_h=0.5)  # fmt: skip
+    text(s, rx, 3.15, rw, 0.35, "Why they are fast", size=14, bold=True, color=BLUE)
+    perf = [
+        f"Gold pre-aggregates {millions(LAYERS['nyiso_lbmp_5min'])} 5-min prices to "
+        f"{millions(LAYERS['node_price_hour'])} node-hours: the warehouse scans hours.",
+        "The 5-min price table is partitioned by month; MERGE prunes to the live window.",
+        "Exports and loads carry only changed rows, not whole tables.",
+        "XSMALL with AUTO_SUSPEND = 60 s; the app caches results (1 h, 2 min live).",
+    ]
+    text(s, rx, 3.5, rw, 3.4, [[("·  ", {"bold": True, "color": AMBER}), (p, {})] for p in perf],
+         size=11.5, space_after=6)  # fmt: skip
+    deck.notes(s,
+        f"Here is one of our queries. It joins New York zone data with EIA's system data on "
+        f"the same hour. Then it groups by zone and ranks the zones with a window function. We "
+        f"have {d['n_queries']} queries like this, and the app shows the SQL of each one. They "
+        f"are fast: the median query takes {d['q_median']:.1f} seconds, because Gold already "
+        f"turns five-minute prices into hours, and the big price table is partitioned by "
+        f"month.")  # fmt: skip
 
 
 def s_proof(deck: Deck, d: dict):
@@ -1062,17 +1197,13 @@ def s_proof(deck: Deck, d: dict):
             "docs/evidence/; the app's Data checks page runs the key checks live.", {})]],
          size=12)  # fmt: skip
     deck.notes(s,
-        f"How do we know the numbers are right? Three independent checks. Reconciliation "
-        f"compares every export manifest from Databricks, its rows, key range and column sums, "
-        f"with Snowflake after the MERGE: {d['recon_checks']} checks, {d['recon_failed']} failed. "
-        f"Second, we recomputed every Q1 to Q4 answer twice: the app's SQL on the Snowflake star "
-        f"and completely independent Spark SQL on Databricks Gold. All {d['num_cmp']} "
-        f"comparisons match, which proves the star schema's joins and not just the load. Third, "
-        f"key and SCD2 checks, {d['key_passed']} of {d['key_checks']}. These checks earned their "
-        f"keep: they caught four real bugs, from duplicate keys to alerts that stayed in "
-        f"Snowflake after Gold had cleared them. Loads are idempotent: of "
-        f"{millions(d['loaded'])} rows delivered, MERGE changed only {millions(d['merged'])}. "
-        f"Xuefei will now show what the numbers say.")  # fmt: skip
+        f"How do we know the numbers are right? We check them three ways. First, we compare "
+        f"row counts and totals between Databricks and Snowflake: "
+        f"{d['recon_checks'] - d['recon_failed']} of {d['recon_checks']} checks pass. Second, "
+        f"we compute every answer twice, in two different systems: "
+        f"{d['num_cmp'] - d['num_failed']} of {d['num_cmp']} results match. Third, we check "
+        f"the keys: {d['key_passed']} of {d['key_checks']} pass. These checks found four real "
+        f"bugs, and we fixed them. Now Xuefei will show the findings.")  # fmt: skip
 
 
 def s_q1(deck: Deck, d: dict):
@@ -1109,19 +1240,13 @@ def s_q1(deck: Deck, d: dict):
         text(s, x + 0.15, 6.12, 0.95, 0.78, head, size=13, bold=True, color=BLUE,
              anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
         text(s, x + 1.05, 6.12, cw - 1.15, 0.78, body, size=11, anchor=MSO_ANCHOR.MIDDLE)
-    w0 = d["worst5"][0]
     deck.notes(s,
-        f"Thanks Wenyu. Q1, where and when. On the left, the five worst operators next to the "
-        f"big ISOs. Size matters: the big markets miss by about "
-        f"{pct(min(num(r['MEDIAN_APE']) for r in d['isos']))} to "
-        f"{pct(max(num(r['MEDIAN_APE']) for r in d['isos']))} in a typical hour, while small "
-        f"operators like {w0['BA_CODE']} miss by {pct(num(w0['MEDIAN_APE']))}: one big customer "
-        f"is a large share of their load. On the right, error against the actual temperature, "
-        f"per season. Every season has the same shape: mild weather is easiest, and both tails "
-        f"miss more. In summer, hours at 90 degrees or more miss by {pct(d['summer_hot'])} "
-        f"versus {pct(sm_v)} in mild hours. The worst hour of the day is the late-afternoon "
-        f"ramp: {hour_label(hours['summer'][0])} in summer, {hour_label(hours['winter'][0])} in "
-        f"winter.")  # fmt: skip
+        f"Thank you, Wenyu. Question one: where and when do forecasts miss? On the left, the "
+        f"big markets miss by only {pct(min(num(r['MEDIAN_APE']) for r in d['isos']), 0)} to "
+        f"{pct(max(num(r['MEDIAN_APE']) for r in d['isos']), 0)}, but small operators like "
+        f"{d['worst5'][0]['BA_CODE']} miss by {pct(num(d['worst5'][0]['MEDIAN_APE']), 0)}. On "
+        f"the right, mild weather is the easiest. Very hot and very cold hours miss more. The "
+        f"worst time of day is the late afternoon.")  # fmt: skip
 
 
 def s_q2(deck: Deck, d: dict):
@@ -1155,16 +1280,11 @@ def s_q2(deck: Deck, d: dict):
          f"of operators have larger temperature misses in their miss hours (median lift "
          f"{d['miss_lift_median']:.2f}); strongest: {top}", big_size=30)  # fmt: skip
     deck.notes(s,
-        f"Q2, why. We measure the weather forecast's own miss: the day-ahead temperature "
-        f"forecast minus the actual, weighted by population over each operator's weather points. "
-        f"When the temperature forecast is off by {spoken_band(last['BIN_LABEL'])}, "
-        f"the load forecast misses {d['bin_lift']:.2f} times as much as when it is within one "
-        f"degree, and the p90 rises even more. But per operator the median R-squared is only "
-        f"{pct(d['r2_median'])}, and the highest is {pct(d['r2_max'])}: in an ordinary hour, "
-        f"the weather forecast explains very little. "
-        f"It is the tail that it drives: in {pct(d['miss_share_up'], 0)} of operators, the "
-        f"hours that missed had larger temperature errors than normal hours. So a weather "
-        f"forecast miss is a warning sign for a load miss, not the everyday cause.")  # fmt: skip
+        f"Question two: why? We compare the weather forecast with the real temperature. When "
+        f"the temperature forecast is off by {spoken_band(d['bins'][-1]['BIN_LABEL'])}, the "
+        f"demand forecast misses {d['bin_lift']:.1f} times as much. But in a normal hour, "
+        f"weather explains very little. So a bad weather forecast is a warning sign for a big "
+        f"miss.")  # fmt: skip
 
 
 def s_q3(deck: Deck, d: dict):
@@ -1191,15 +1311,11 @@ def s_q3(deck: Deck, d: dict):
     text(s, rx, 6.4, rw, 0.5, "An indicator, not a settlement: no bids or positions.", size=11,
          color=GREY)  # fmt: skip
     deck.notes(s,
-        f"Q3, cost, in New York where we have zone prices. In New York City miss hours, the "
-        f"real-time price runs {d['nyc_gap_miss']:.2f} dollars per megawatt-hour above "
-        f"day-ahead; in normal hours it runs {abs(d['nyc_gap_normal']):.2f} below. Multiplying "
-        f"the mis-forecast megawatts by that price gap gives a cost proxy: about "
-        f"{d['nyc_cost_miss']:,.0f} dollars per miss hour against {d['nyc_cost_normal']:,.0f} "
-        f"per normal hour, {ratio:.0f} times as much. Across the zones, miss hours are "
-        f"{pct(d['miss_hour_share'], 0)} of the hours but carry {pct(d['miss_cost_share'], 0)} "
-        f"of the cost. It is an indicator, not a settlement, but it shows where a better "
-        f"forecast pays.")  # fmt: skip
+        f"Question three: what does a miss cost? In New York City, a miss hour costs about "
+        f"{d['nyc_cost_miss'] / d['nyc_cost_normal']:.0f} times as much as a normal hour, "
+        f"because real-time prices are higher. Miss hours are only "
+        f"{pct(d['miss_hour_share'], 0)} of the hours, but they carry "
+        f"{pct(d['miss_cost_share'], 0)} of the cost.")  # fmt: skip
 
 
 def s_q4(deck: Deck, d: dict):
@@ -1232,20 +1348,66 @@ def s_q4(deck: Deck, d: dict):
             {"italic": True})]],
          size=12, color=WHITE, space_after=6)  # fmt: skip
     deck.notes(s,
-        "Q4 is live. [DEMO: switch to the app, Q4 Live panel.] The panel compares real-time "
-        "load with the day-ahead forecast for every operator and New York zone. An hour is "
-        "elevated when its error beats that entity's p90 norm for the same month, hour and "
-        "temperature regime, and it is an alert at one and a half times the norm. Each "
-        "alert's SQL is one click away. [DEMO: open 'SQL behind this'.] We also connected "
-        "Claude to the warehouse through an MCP server with six read-only tools. [DEMO: ask "
-        "Claude which operators are alerting and whether that is unusual.] It can only read, "
-        "through a read-only role, a parser that allows a single SELECT, and a row "
-        "limit.")  # fmt: skip
+        "Question four: can we see a miss live? [DEMO: switch to the app, Q4 Live panel.] This "
+        "panel compares live demand with the forecast. An hour is marked elevated when its "
+        "error is unusual for that operator, and alert when it is much higher. [DEMO: open "
+        "'SQL behind this'.] We can also ask Claude. [DEMO: ask Claude which operators are "
+        "alerting now.] Claude can only read the data. It cannot change anything.")  # fmt: skip
 
 
-def s_close(deck: Deck, d: dict):
-    s = deck.slide("xuefei", "Closing: what we learned", dark=True)
-    text(s, 0.8, 0.75, 11.5, 0.8, "What we learned", size=34, bold=True, color=WHITE)
+def s_conclusions(deck: Deck, d: dict):
+    s = deck.slide("xuefei", "Conclusions: what the answers change", dark=True)
+    text(s, 0.8, 0.55, 11.6, 0.8, "Conclusions: what the answers change", size=32, bold=True,
+         color=WHITE)  # fmt: skip
+    w0, z0 = d["worst5"][0], d["nyz"][0]
+    ratio = d["nyc_cost_miss"] / d["nyc_cost_normal"]
+    rows_ = [
+        ("Q1  Where & when",
+         f"Small operators ({w0['BA_CODE']} {pct(num(w0['MEDIAN_APE']))}), temperature extremes "
+         f"and the afternoon ramp miss most; NY zones miss up to "
+         f"{num(z0['RATIO_TO_SYSTEM']):.1f}× the system.",
+         "Hold extra reserve there: small BAs, hot summer and cold winter afternoons. Forecast "
+         "and alert per zone."),
+        ("Q2  Why",
+         f"A big temperature-forecast miss raises load error {d['bin_lift']:.2f}×, yet explains "
+         f"little of an ordinary hour (median R² {pct(d['r2_median'])}).",
+         "Treat a large weather-forecast miss as an early warning for the tail."),
+        ("Q3  Cost",
+         f"In NYC a miss hour costs ~{ratio:.0f}× a normal hour; {pct(d['miss_hour_share'], 0)} "
+         f"of zone-hours carry {pct(d['miss_cost_share'], 0)} of the cost.",
+         "A better forecast pays most in NYC and Long Island miss hours."),
+        ("Q4  Now",
+         f"The panel flags hours beyond each operator's own norm; data arrives ~{d['lag_min']} min "
+         f"(NYISO) and ~{d['eia_lag_min']} min (EIA) after real time.",
+         "Planners see an unusual miss while the day is running; Claude explains it."),
+    ]  # fmt: skip
+    for i, (q, ans, change) in enumerate(rows_):
+        y = 1.55 + i * 1.12
+        box(s, 0.8, y, 11.75, 1.0, fill=NAVY_CARD, line=NAVY_LINE)
+        text(s, 1.0, y, 2.2, 1.0, q, size=15, bold=True, color=AMBER, anchor=MSO_ANCHOR.MIDDLE)
+        text(s, 3.2, y, 5.1, 1.0, ans, size=12, color=WHITE, anchor=MSO_ANCHOR.MIDDLE)
+        text(s, 8.5, y, 3.9, 1.0, [[("So  ", {"bold": True, "color": AMBER}), (change, {})]],
+             size=12, color=ICE, anchor=MSO_ANCHOR.MIDDLE)  # fmt: skip
+    text(s, 0.8, 6.05, 8.9, 0.4,
+         "How we built it: never trust a first sighting · design for failure · prove the "
+         "numbers twice · let the platform shape the design", size=11.5,
+         color=ICE)  # fmt: skip
+    text(s, 9.5, 5.98, 3.05, 0.6, "Thank you!", size=26, bold=True, color=AMBER,
+         align=PP_ALIGN.RIGHT)  # fmt: skip
+    text(s, 0.8, 6.5, 11.8, 0.4,
+         f"Everything re-deploys from the repo (scripts, DDL, jobs, {N_TESTS} tests). Evidence "
+         "of every number: docs/evidence/.", size=11, color=GREY)  # fmt: skip
+    deck.notes(s,
+        f"To conclude. Where and when: small operators, extreme weather and late afternoons "
+        f"miss most, so planners should keep extra reserve there. Why: a big weather forecast "
+        f"error is an early warning. Cost: in New York City, a miss hour costs about "
+        f"{ratio:.0f} times a normal hour, so better forecasts pay most there. And now: our "
+        f"panel shows unusual misses while the day is still running. Thank you. We are happy "
+        f"to take questions.")  # fmt: skip
+
+
+def a_lessons(deck: Deck, d: dict):
+    s = deck.slide(None, "Engineering lessons", appendix=True)
     lessons = [
         ("Never trust a first sighting", "Key on (entity, interval) and MERGE; keep every "
                                          "version in Bronze."),
@@ -1256,30 +1418,15 @@ def s_close(deck: Deck, d: dict):
         ("Let the platform shape the design", "availableNow on a schedule, a sync job for the "
                                               "Volume, free tiers only."),
     ]  # fmt: skip
-    cw = 2.85
     for i, (head, body) in enumerate(lessons):
-        x = 0.8 + i * (cw + 0.12)
-        box(s, x, 1.75, cw, 2.1, fill=NAVY_CARD, line=NAVY_LINE)
-        text(s, x + 0.2, 1.88, cw - 0.4, 0.8, head, size=16, bold=True, color=AMBER)
-        text(s, x + 0.2, 2.7, cw - 0.4, 1.1, body, size=12.5, color=WHITE)
-    text(s, 0.8, 4.15, 11.6, 0.4, "Next", size=18, bold=True, color=WHITE)
-    text(s, 0.8, 4.6, 11.6, 1.2,
-         "Live NWS observations in the panel  ·  the full ~1 B-row nodal price history  ·  "
-         "alerts pushed to operators through Pub/Sub", size=14, color=ICE)  # fmt: skip
-    text(s, 0.8, 5.55, 11.6, 0.8, "Thank you. Questions?", size=30, bold=True, color=AMBER)
-    text(s, 0.8, 6.4, 11.8, 0.4,
-         f"Everything re-deploys from the repo: infrastructure scripts, DDL, jobs and "
-         f"{N_TESTS} tests. Evidence of every number: docs/evidence/.", size=12,
-         color=ICE)  # fmt: skip
-    deck.notes(s,
-        "To close, four lessons. Never trust a first sighting: key on entity and interval and "
-        "MERGE. Design for the source failing: bounded retries, idempotent names, and re-reads "
-        "that heal gaps. Prove the numbers twice: the second engine and the reconciliation "
-        "caught bugs our unit tests did not. And let the platform shape the design: free tiers "
-        "pushed us to scheduled availableNow streaming and a sync job, and it held up. Next we "
-        "would add live weather observations, the full billion-row price history, and push "
-        "alerts to operators. Everything re-deploys from the repository. Thank you, we are "
-        "happy to take questions.")  # fmt: skip
+        x, y = 0.6 + (i % 2) * 6.15, 1.6 + (i // 2) * 2.3
+        box(s, x, y, 6.0, 2.1, fill=CARD)
+        text(s, x + 0.25, y + 0.2, 5.5, 0.5, head, size=20, bold=True, color=BLUE)
+        text(s, x + 0.25, y + 0.85, 5.5, 1.1, body, size=14)
+    text(s, 0.6, 6.3, 12.1, 0.5,
+         "Next: live NWS observations in the panel · the full ~1 B-row nodal price history · "
+         "alerts pushed to operators through Pub/Sub", size=12, color=GREY)  # fmt: skip
+    deck.notes(s, "Backup: engineering lessons and next steps.")
 
 
 # ------------------------------------------------------------------ appendix
@@ -1403,8 +1550,11 @@ def write_scripts(deck: Deck) -> str:
                   f"about {mins:.1f} min", ""]  # fmt: skip
         for n, h, b in parts:
             lines += [f"### Slide {n}: {h or 'Title'}", "", b, ""]
+    n_stream = next(n for _, n, h, _ in deck.script if h.startswith("Streaming"))
+    n_live = next(n for _, n, h, _ in deck.script if h.startswith("Q4"))
     lines += [
-        f"**Total: about {total:.1f} min** (+ the live demo inside slide 14).",
+        f"**Total: about {total:.1f} min** (+ about 2.5 min of live demos in slides "
+        f"{n_stream} and {n_live}).",
         "",
         "## Recording run sheet",
         "",
@@ -1415,9 +1565,9 @@ def write_scripts(deck: Deck) -> str:
         "(Snowsight → Projects → Streamlit → GRIDWATCH_APP) on the Q4 Live panel; a Claude "
         "chat with the GridWatch MCP server; the GCP console on the poller's Cloud Run "
         "executions; the Databricks Jobs page for gridwatch-stream.",
-        "3. Record the slides with every speaker. Slide 4 (optional): 30 s of the GCP console "
-        "and the Databricks Jobs page. Slide 14: the Q4 panel → 'SQL behind this' → one "
-        "Claude question → back to the slides.",
+        f"3. Record the slides with every speaker. Slide {n_stream}: about 30 s of the GCP "
+        f"console (Cloud Run executions) and the Databricks Jobs page. Slide {n_live}: the Q4 "
+        "panel → 'SQL behind this' → one Claude question → back to the slides.",
         "4. After: export the evidence and rebuild this deck (handoff.md, recording-day "
         "checklist), then pause everything with `tools\\gcp\\99_teardown.ps1`.",
         "",
@@ -1428,11 +1578,12 @@ def write_scripts(deck: Deck) -> str:
 def build() -> Deck:
     d = derive()
     deck = Deck()
-    for f in (s_title, s_problem, s_architecture, s_streaming, s_revisions, s_lakehouse, s_eda,
-              s_model, s_scd2, s_proof, s_q1, s_q2, s_q3, s_q4, s_close):  # fmt: skip
+    for f in (s_title, s_problem, s_sources, s_architecture, s_streaming, s_revisions,
+              s_lakehouse, s_eda, s_eda_design, s_model, s_scd2, s_queries, s_proof,
+              s_q1, s_q2, s_q3, s_q4, s_conclusions):  # fmt: skip
         f(deck, d)
     a_divider(deck)
-    for f in (a_zones, a_scope, a_engineering, a_evidence):
+    for f in (a_zones, a_scope, a_engineering, a_lessons, a_evidence):
         f(deck, d)
     return deck
 

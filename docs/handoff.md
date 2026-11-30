@@ -12,17 +12,19 @@ team chat before changing anything under `ingest/`, `lake/`, `streaming/`, `batc
    same text is in each slide's speaker notes in `docs/checkin/final/GridWatch_Final.pptx`.
 2. Check every number on your slides against the file it came from (table below). The deck
    reads them from `docs/evidence/`, so a wrong number means wrong evidence, not a typo.
-3. Rehearse once with a timer. Targets at 140 words per minute: Edgar ~4.0 min (slides 1–5),
-   Lewen ~2.3 min (6–7), Wenyu ~2.6 min (8–10), Xuefei ~3.8 min (11–15) plus a ~2 min live demo
-   inside slide 14. Total ~15 min.
+3. Rehearse once with a timer. The scripts are short and in plain English on purpose (none of
+   us is a native speaker), timed at 120 words per minute: Edgar ~3.2 min (slides 1–6) plus a
+   30 s live view of the pipeline, Lewen ~2.0 min (7–9), Wenyu ~2.3 min (10–13), Xuefei ~2.3
+   min (14–18) plus a ~2 min demo in slide 17. Total ~12.5 min, which leaves 2–3 min of slack
+   inside the ~15 minutes.
 4. Join one full dry run before Dec 5.
 
 | Slides | Speaker | Numbers come from |
 |---|---|---|
-| 1–5 | Edgar (streaming) | `docs/evidence/final/stream_summary.json`, `lake/revisions.json`, `eda/eda.json` (look-ahead revisions) |
-| 6–7 | Lewen (lakehouse, EDA) | `lake/summary.json`, `eda/eda.json`, `lake/cross_source.json` |
-| 8–10 | Wenyu (model, SCD2, proof) | `warehouse/tables.json`, `warehouse/loads.json`, `reconciliation/`, `numbers/`, `scd2/`, `cloudsql/`, `warehouse/queries/list_bas.csv` |
-| 11–15 | Xuefei (Q1–Q4, demo) | `warehouse/queries/q1_*.csv`, `q2_*.csv`, `q3_zone_cost.csv`, `q4_live.csv` |
+| 1–6 | Edgar (problem, sources, architecture, streaming) | `docs/evidence/final/stream_summary.json`, `lake/summary.json`, `lake/revisions.json`, `eda/eda.json` (look-ahead revisions) |
+| 7–9 | Lewen (lakehouse, EDA) | `lake/summary.json`, `eda/eda.json`, `lake/cross_source.json` |
+| 10–13 | Wenyu (model, SCD2, queries, proof) | `warehouse/tables.json`, `warehouse/loads.json`, `warehouse/summary.json` (query times), `reconciliation/`, `numbers/`, `scd2/`, `cloudsql/`, `warehouse/queries/list_bas.csv` |
+| 14–18 | Xuefei (Q1–Q4, demo, conclusions) | `warehouse/queries/q1_*.csv`, `q2_*.csv`, `q3_zone_cost.csv`, `q4_live.csv` |
 
 ## Read first (15 min)
 
@@ -46,11 +48,11 @@ team chat before changing anything under `ingest/`, `lake/`, `streaming/`, `batc
 
 | # | Item | Done as |
 |---|---|---|
-| 1 | Final deck and speaker scripts | `tools/build_final_deck.py` → `docs/checkin/final/` (15 slides + 5 appendix, notes, scripts with timings). Numbers are read from `docs/evidence/`, never typed. |
-| 2 | Findings storyline Q1–Q4 | Slides 11–14 and the findings below |
+| 1 | Final deck and speaker scripts | `tools/build_final_deck.py` → `docs/checkin/final/` (18 slides + 6 appendix, notes, plain-English scripts with timings; the slides follow the six rubric criteria). Numbers are read from `docs/evidence/`, never typed. |
+| 2 | Findings storyline Q1–Q4 | Slides 14–17, and the conclusions on slide 18 |
 | 3 | Streamlit polish | Units (°F), readable legends, chart titles, a computed key finding per section, About page with pipeline, team, "how the numbers are proved" and a data dictionary from `app/dw_schema.py`. Deployed to Streamlit in Snowflake Nov 29. |
-| 4 | EDA write-up | Slide 7 (blank cells per year, error distribution, outliers, dq_suspect BAs, five surprises with their checks) |
-| 5 | Data model and reconciliation story | Slides 8–10 |
+| 4 | EDA write-up | Slides 8–9: the error distribution, blank cells per year, outliers, dq_suspect BAs, and a table of each surprise and the design decision it drove |
+| 5 | Data model, queries and reconciliation story | Slides 10–13 (slide 12: one real query and why the queries are fast) |
 | 6 | Optional: architecture diagram, data dictionary | Slide 3 (native shapes, stage colours); the About page. The NWS poller was not built (it needs a new Scheduler job; not worth it for the demo). |
 
 ## Findings (data to Nov 26; the deck recomputes them from the evidence)
@@ -99,10 +101,11 @@ reconciled.
    ```
    Then run `ALTER TASK GRIDWATCH.OPS.LOAD_ALL_TASK RESUME`.
 4. Start Cloud SQL: `gcloud sql instances patch gridwatch-ref --activation-policy=ALWAYS`.
-5. Fresh screenshots for slide 14: run the app locally against Snowflake
+5. Fresh screenshots for slide 17: run the app locally against Snowflake
    (`SNOWFLAKE_CONNECTION=gridwatch_ro`, port 8517), then `python tools/app_screenshots.py`
    (needs `pip install playwright`; it uses the installed Chrome).
-6. Record the demo (run sheet at the end of the scripts file).
+6. Record the demo (run sheet at the end of the scripts file). Share only the app windows, full screen: the
+   recording must not show keys, browser address bars, account URLs or the GCP project ID.
 7. Export the evidence (what each one proves: `docs/evidence/README.md`):
    - `tools\gcp\export_evidence.ps1 -Freshness 30d`, then `$env:GRIDWATCH_EVIDENCE_DIR = 'final'; python tools/summarize_stream_evidence.py` (PowerShell)
    - `python tools/export_lake_evidence.py`

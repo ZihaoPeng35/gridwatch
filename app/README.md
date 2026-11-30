@@ -141,5 +141,5 @@ The tests cover these points:
 - Source: U.S. Energy Information Administration (EIA-930).
 - NYISO public market data. It is used academically with attribution, and raw files are not
   redistributed.
-- Weather: Open-Meteo (CC BY 4.0) and NWS.
+- Weather: Open-Meteo (CC BY 4.0) and NOAA ISD-Lite (public domain).
 - Population weights: U.S. Census Bureau.

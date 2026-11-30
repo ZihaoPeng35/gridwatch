@@ -947,8 +947,8 @@ def page_about() -> None:
         "(EIA-930), bulk files and API v2. Public domain.\n"
         "- **NYISO** public market data (load, load forecast, LBMP), used academically with "
         "attribution; raw files are not redistributed.\n"
-        "- **Open-Meteo** ERA5 actuals and archived forecasts, **CC BY 4.0**; NWS observations "
-        "(public domain).\n"
+        "- **Open-Meteo** ERA5 actuals and archived forecasts, **CC BY 4.0**; NOAA ISD-Lite "
+        "station temperatures (public domain).\n"
         "- **U.S. Census Bureau** city population estimates, for the BA weather weights."
     )
     st.subheader("Definitions")

@@ -2,8 +2,8 @@
 
 The CSV tests run everywhere. The SQL tests need a PostgreSQL 16 database and run only when
 GRIDWATCH_PG_DSN is set, e.g. against a throwaway local container:
-    docker run --rm -d --name gw-pg -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:16
-    $env:GRIDWATCH_PG_DSN = "postgresql://postgres:test@localhost:55432/postgres"
+    docker run --rm -d --name gw-pg -e POSTGRES_PASSWORD=<choose-one> -p 55432:5432 postgres:16
+    $env:GRIDWATCH_PG_DSN = "<a PostgreSQL URL for that container: user postgres, port 55432>"
 They work inside one transaction that is rolled back, so they leave no rows behind.
 """
 
