@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,6 +38,7 @@ OUT = OUT_DIR / "GridWatch_Final.pptx"
 OUT_SCRIPTS = OUT_DIR / "GridWatch_Final_scripts.md"
 SCREENS = ROOT / "data" / "deck" / "screens"
 WPM = 140  # speaking pace used for the timing estimates
+CUE = re.compile(r"\[[^\]]*\]")  # [DEMO ...] cues in the notes
 
 NAVY = RGBColor(0x12, 0x24, 0x38)
 NAVY_CARD = RGBColor(0x26, 0x3A, 0x4F)
@@ -279,6 +281,16 @@ def money(x: float) -> str:
     return f"{sign}${abs(x):,.2f}"
 
 
+def spoken_band(label: str) -> str:
+    """'>=10F' -> '10 degrees or more', '0-1F' -> '0 to 1 degrees' (for the spoken script)."""
+    s = label.rstrip("F")
+    if s.startswith(">="):
+        return f"{s[2:]} degrees or more"
+    if s.startswith("<"):
+        return f"less than {s[1:]} degrees"
+    return s.replace("-", " to ") + " degrees"
+
+
 def hour_label(h: int) -> str:
     return f"{(h % 12) or 12} {'am' if h < 12 else 'pm'}"
 
@@ -519,7 +531,7 @@ class Deck:
 
 # ------------------------------------------------------------------ slides
 def s_title(deck: Deck, d: dict):
-    s = deck.slide("edgar", "", dark=True)
+    s = deck.slide("edgar", "Title", dark=True)  # dark slides do not draw the heading
     text(s, 0.8, 1.15, 11.5, 1.1, "GridWatch", size=60, bold=True, color=WHITE)
     text(s, 0.8, 2.3, 11.6, 1.2,
          "When, where and in what weather do day-ahead load forecasts miss, what does a miss "
@@ -711,7 +723,9 @@ def s_streaming(deck: Deck, d: dict):
         f"{fmt_int(d['polls'])} polls in {fmt_int(ST['executions'])} runs with "
         f"{ST['executions_failed']} failures; {fmt_int(d['landed'])} brought a new version. "
         f"Five-minute load reaches us about {d['lag_min']} minutes after real time, which is "
-        f"NYISO's own posting delay.")  # fmt: skip
+        f"NYISO's own posting delay. [DEMO, optional, about 30 s: the GCP console with the "
+        f"poller's Cloud Run executions every 5 minutes, then the Databricks Jobs page with "
+        f"gridwatch-stream runs every 15 minutes.]")  # fmt: skip
 
 
 def s_revisions(deck: Deck, d: dict):
@@ -1143,7 +1157,7 @@ def s_q2(deck: Deck, d: dict):
     deck.notes(s,
         f"Q2, why. We measure the weather forecast's own miss: the day-ahead temperature "
         f"forecast minus the actual, weighted by population over each operator's weather points. "
-        f"When the temperature forecast is off by {last['BIN_LABEL'].replace('F', ' degrees')}, "
+        f"When the temperature forecast is off by {spoken_band(last['BIN_LABEL'])}, "
         f"the load forecast misses {d['bin_lift']:.2f} times as much as when it is within one "
         f"degree, and the p90 rises even more. But per operator the median R-squared is only "
         f"{pct(d['r2_median'])}, and the highest is {pct(d['r2_max'])}: in an ordinary hour, "
@@ -1230,7 +1244,7 @@ def s_q4(deck: Deck, d: dict):
 
 
 def s_close(deck: Deck, d: dict):
-    s = deck.slide("xuefei", "", dark=True)
+    s = deck.slide("xuefei", "Closing: what we learned", dark=True)
     text(s, 0.8, 0.75, 11.5, 0.8, "What we learned", size=34, bold=True, color=WHITE)
     lessons = [
         ("Never trust a first sighting", "Key on (entity, interval) and MERGE; keep every "
@@ -1381,7 +1395,7 @@ def write_scripts(deck: Deck) -> str:
     total = 0.0
     for key, (name, stage, what) in SPEAKERS.items():
         parts = [(n, h, b) for sp, n, h, b in deck.script if sp == key]
-        words = sum(len(b.split()) for _, _, b in parts)
+        words = sum(len(CUE.sub("", b).split()) for _, _, b in parts)  # cues are not spoken
         mins = words / WPM
         total += mins
         lines += [f"## Stage {stage}: {what} ({name})", "",
@@ -1394,11 +1408,16 @@ def write_scripts(deck: Deck) -> str:
         "",
         "## Recording run sheet",
         "",
-        "1. Before: sign in to gcloud; `tools\\gcp\\status.ps1` shows all schedulers ENABLED.",
-        "2. Open the Streamlit app (Snowsight → Projects → Streamlit → GRIDWATCH_APP) on the "
-        "Q4 Live panel and a Claude chat with the GridWatch MCP server, before recording.",
-        "3. Record the slides with every speaker; at slide 14 share the app window: Q4 panel → "
-        "'SQL behind this' → back to the slide → one Claude question.",
+        "1. The day before: the one Databricks catch-up run; 2-3 h before: unpause the stream "
+        "(both commands in docs/plan.md). Sign in to gcloud; `tools\\gcp\\status.ps1` shows "
+        "all schedulers ENABLED.",
+        "2. Before recording, open and warm up: the deck in slide-show mode; the Streamlit app "
+        "(Snowsight → Projects → Streamlit → GRIDWATCH_APP) on the Q4 Live panel; a Claude "
+        "chat with the GridWatch MCP server; the GCP console on the poller's Cloud Run "
+        "executions; the Databricks Jobs page for gridwatch-stream.",
+        "3. Record the slides with every speaker. Slide 4 (optional): 30 s of the GCP console "
+        "and the Databricks Jobs page. Slide 14: the Q4 panel → 'SQL behind this' → one "
+        "Claude question → back to the slides.",
         "4. After: export the evidence and rebuild this deck (handoff.md, recording-day "
         "checklist), then pause everything with `tools\\gcp\\99_teardown.ps1`.",
         "",
