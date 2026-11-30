@@ -29,6 +29,8 @@ ref = ["pg8000>=1.31", "cloud-sql-python-connector[pg8000]>=1.12", "openpyxl>=3.
 # Stage 3/4: Snowflake loads, reconciliation, Streamlit, MCP server
 snowflake = ["snowflake-connector-python>=3.12", "cryptography>=43", "sqlglot>=25"]
 app = ["streamlit>=1.40", "mcp>=1.2", "pandas>=2.2", "altair>=5"]
+# tools/build_final_deck.py and tools/app_screenshots.py (Playwright drives the installed Chrome)
+deck = ["python-pptx>=1.0", "pandas>=2.2", "playwright>=1.45"]
 
 [tool.setuptools.packages.find]
 include = ["ingest*", "lake*", "streaming*", "batch*", "models*"]

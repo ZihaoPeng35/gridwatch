@@ -4,6 +4,7 @@ Streamlit app (headless, demo data). Nothing here touches Snowflake or the netwo
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import sys
 from pathlib import Path
@@ -350,6 +351,13 @@ def test_mcp_top_misses_validates_and_limits(demo):
 def test_mcp_live_alerts_and_explain(demo):
     out = mcp_tools.live_alerts(hours=48, db=_RecordingDB(demo))
     assert out["row_count"] > 0 and out["by_entity"]
+    # small enough for a Claude client: few rows, alerts first, the summary counts every hour
+    assert out["row_count"] <= mcp_tools.LIVE_ALERT_ROWS
+    tiers = [r["SEVERITY"] != "alert" for r in out["rows"]]
+    assert tiers == sorted(tiers)
+    counted = sum(e["N_ALERTS"] + e["N_ELEVATED"] for e in out["by_entity"])
+    assert counted == out["n_flagged_hours"] >= out["row_count"]
+    assert len(json.dumps(out, default=str)) < 2 * mcp_tools.MAX_RESULT_CHARS
     assert mcp_tools.explain_metric("MAPE")["metric"] == "abs_pct_error"
     assert "forecast_mw - demand_mw" in mcp_tools.explain_metric("error_mw")["definition"]
     assert mcp_tools.explain_metric("nonsense")["found"] is False

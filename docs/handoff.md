@@ -105,16 +105,23 @@ After that nobody needs a cloud account to record. Details and commands (in Chin
    Databricks Free Edition usage limit"). Set the Snowflake task to every 15 minutes:
    `python -m models.snowflake.deploy apply --files 05 --var "TASK_SCHEDULE=15 MINUTE"`, then
    `ALTER TASK GRIDWATCH.OPS.LOAD_ALL_TASK RESUME;` in Snowsight.
-3. Once the Q4 panel's data age is under an hour, record the two silent demo videos, 1920×1080,
-   browser full screen (no address bar, account or project ID on screen), following the shot
-   lists on the demo slides: `data\deck\demos\pipeline_demo.mp4` (~30 s) and
-   `data\deck\demos\app_demo.mp4` (~2 min).
-4. `tools\freeze_deck.ps1`: exports all the evidence (stream, lake, warehouse, reconciliation,
+3. Once the Q4 panel's data age is under an hour, record the two silent demo videos in 16:9
+   (set the screen to 2560×1440 first), browser full screen (no address bar, account or project
+   ID on screen), following the shot lists on the demo slides:
+   `data\deck\demos\pipeline_demo.mp4` (~30 s) and `data\deck\demos\app_demo.mp4` (~2 min).
+   The Claude question: "Which balancing authorities or NYISO zones raised live alerts in the
+   last 24 hours, and how far above their norm were they?"
+4. Retake the Q4 screenshot for its slide while the data is live: run the app locally
+   (`$env:SNOWFLAKE_CONNECTION = 'gridwatch_ro'`, then
+   `.venv\Scripts\python.exe -m streamlit run app/streamlit_app.py --server.port 8517`) and, in
+   a second terminal, `.venv\Scripts\python.exe tools\app_screenshots.py "Q4 Live panel"`
+   (Playwright comes with `pip install -e ".[deck]"`).
+5. `tools\freeze_deck.ps1`: exports all the evidence (stream, lake, warehouse, reconciliation,
    numbers check), builds the deck and the scripts with the demo videos embedded, sets them to
    play when their slide appears, and exports the PDF. Commit `docs/evidence/`.
-5. Pause everything: `tools\gcp\99_teardown.ps1 -DryRun`, then without `-DryRun`. Keep the
+6. Pause everything: `tools\gcp\99_teardown.ps1 -DryRun`, then without `-DryRun`. Keep the
    resources (do not delete) until the video is submitted, in case a demo must be redone.
-6. Send the frozen `GridWatch_Final.pptx` to everyone. Nobody rebuilds it after this.
+7. Send the frozen `GridWatch_Final.pptx` to everyone. Nobody rebuilds it after this.
 
 **Dec 2–4 (everyone): record your part**
 

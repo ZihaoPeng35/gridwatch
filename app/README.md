@@ -113,7 +113,7 @@ Example questions:
    (local hour 17)?"
 2. "How does NYIS compare with ERCO? Profile both and tell me which season is worst for each."
 3. "What is a 'miss hour' in GridWatch, and how is the cost of a miss estimated?"
-4. "Which BAs or NYISO zones raised live alerts in the last 48 hours, and how far above their
+4. "Which BAs or NYISO zones raised live alerts in the last 24 hours, and how far above their
    norm were they?"
 5. "Using SQL, what share of FACT_BA_HOUR hours are outliers per year since 2019?"
 

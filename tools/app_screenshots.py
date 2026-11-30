@@ -5,8 +5,8 @@
     python tools/app_screenshots.py [--url http://localhost:8517] [page ...]
     python tools/build_final_deck.py        # picks the PNGs up
 
-Needs Playwright (`pip install playwright`, not a project dependency); it drives the installed
-Chrome (channel="chrome"), so no browser download is needed. Screens stay in data/ (gitignored).
+Needs Playwright (`pip install -e ".[deck]"`); it drives the installed Chrome (channel="chrome"),
+so no browser download is needed. Screens stay in data/ (gitignored).
 """
 
 from __future__ import annotations

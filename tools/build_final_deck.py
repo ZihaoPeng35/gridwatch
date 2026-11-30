@@ -1480,8 +1480,8 @@ def demo_slide(deck: Deck, key: str, speaker: str, heading: str, shots: list) ->
         box(s, 0.6, 1.5, 12.15, 5.35, fill=CARD, line=BLUE, dash=True)
         text(s, 0.9, 1.65, 11.6, 0.45,
              f"Demo video not recorded yet: a silent screen recording of about {planned} s at "
-             f"data/deck/demos/{fname} (1920×1080, browser full screen)", size=14, bold=True,
-             color=BLUE)  # fmt: skip
+             f"data/deck/demos/{fname} (16:9, e.g. 2560×1440; browser full screen)", size=14,
+             bold=True, color=BLUE)  # fmt: skip
         text(s, 0.9, 2.3, 11.6, 4.4,
              [[(f"{a}–{b}   ", {"bold": True, "color": AMBER}), (what, {})]
               for a, b, what, _ in shots],
@@ -1655,7 +1655,8 @@ def write_scripts(deck: Deck) -> str:
         "",
         "1. Everyone records from the same frozen deck, built by `tools\\freeze_deck.ps1` with "
         "the two demo videos embedded. Do not rebuild it once the team starts recording.",
-        "2. Edgar records the demo videos first, silent, 1920x1080, browser full screen (no "
+        "2. Edgar records the demo videos first, silent, 16:9 (screen set to 2560x1440), browser "
+        "full screen (no "
         "address bar, account or project ID on screen): "
         + "; ".join(f"slide {n} ({h})" for n, h in demos)
         + ". The time marks in the scripts are the shot list.",

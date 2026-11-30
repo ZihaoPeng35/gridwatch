@@ -25,7 +25,14 @@ import sql_guard
 from dw_schema import GRAIN, METRICS, SEASONS, TABLES, TEMP_REGIMES
 
 MAX_CELL_CHARS = 500
-MAX_RESULT_CHARS = 60_000
+# Rows are cut once their text passes this; the JSON the client receives is ~1.5x as long, so
+# a result stays well under the tool-result limit of the Claude clients (~25k tokens).
+MAX_RESULT_CHARS = 20_000
+LIVE_ALERT_ROWS = 40  # flagged hours listed by live_alerts; by_entity still counts them all
+_LIVE_ALERT_COLUMNS = [
+    "SEVERITY", "ENTITY_TYPE", "ENTITY", "ENTITY_NAME", "HOUR_START_UTC", "ABS_PCT_ERROR",
+    "NORM_P90", "RATIO", "TEMP_ACTUAL_F", "REGIME_LABEL",
+]  # fmt: skip
 MAX_TOP = 60
 
 
@@ -233,6 +240,8 @@ def live_alerts(hours: int = 48, db=None) -> dict:
         "but less clearly). Lead with the alerts.",
         "The window ends at the newest alert in the warehouse, not the wall clock (the live "
         "stream may be shut down after the recorded demo).",
+        f"rows: up to {LIVE_ALERT_ROWS} flagged hours, alerts first, newest first; by_entity "
+        "counts every flagged hour in the window.",
     ]
     summary = []
     if len(df):
@@ -250,7 +259,14 @@ def live_alerts(hours: int = 48, db=None) -> dict:
         summary = [{k: _jsonable(v) for k, v in r.items()} for r in g.to_dict("records")]
     else:
         notes.append("No flagged hours in the window.")
-    out = _result("live_alerts", {"hours": h}, df, "one flagged entity-hour", notes, max_rows=200)
+    if len(df):  # alerts first, then elevated; newest hour and biggest ratio first within each
+        df = df.assign(_TIER=(df["SEVERITY"] != "alert").astype(int))
+        df = df.sort_values(["_TIER", "HOUR_START_UTC", "RATIO"], ascending=[True, False, False])
+        df = df[[c for c in _LIVE_ALERT_COLUMNS if c in df.columns]]
+    n_flagged = len(df)
+    out = _result("live_alerts", {"hours": h}, df, "one flagged entity-hour", notes,
+                  max_rows=LIVE_ALERT_ROWS)  # fmt: skip
+    out["n_flagged_hours"] = n_flagged
     out["by_entity"] = summary
     return out
 

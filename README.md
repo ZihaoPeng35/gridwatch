@@ -126,7 +126,7 @@ Two demo slides embed silent screen recordings from `data/deck/demos/` (`pipelin
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\freeze_deck.ps1              # all evidence + deck + PDF (the freeze)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\freeze_deck.ps1 -SkipEvidence  # deck + PDF only
-.venv\Scripts\python.exe tools\app_screenshots.py      # app screenshots (local app on port 8517; needs playwright)
+.venv\Scripts\python.exe tools\app_screenshots.py      # app screenshots (local app on port 8517; pip install -e ".[deck]")
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\package_submission.ps1   # zip: repo at HEAD + deck, no data
 ```
 
