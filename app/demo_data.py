@@ -1156,6 +1156,34 @@ class DemoDB:
         )
         return out
 
+    def _pipeline_status(self, p: dict) -> pd.DataFrame:
+        s = self.stream_batches
+        last = s["PROCESSED_UTC"].max()
+        recent = s[s["PROCESSED_UTC"] > last - pd.Timedelta(hours=1)]
+        measured = s[s["MAX_EVENT_UTC"] <= s["PROCESSED_UTC"]]  # not day-ahead / look-ahead
+        lag = float(measured.sort_values("PROCESSED_UTC")["LAG_SECONDS"].iloc[-1])
+        log = self.tables["OPS.LOAD_LOG"]
+        ok = log[log["ROWS_MERGED"].notna()]
+        last_load = ok["LOADED_AT"].max()
+        merged = ok.loc[ok["LOADED_AT"] > last_load - pd.Timedelta(hours=1), "ROWS_MERGED"].sum()
+        served = max(
+            self.ba.loc[self.ba["DEMAND_MW"].notna(), "HOUR_START_UTC"].max(),
+            self.zone.loc[self.zone["ACTUAL_MW"].notna(), "HOUR_START_UTC"].max(),
+        )
+        flagged = int((self.alerts["HOUR_START_UTC"] > served - pd.Timedelta(hours=24)).sum())
+        rows = [
+            (1, "Sources to landing", "Cloud Run pollers, Cloud Storage, Pub/Sub",
+             measured["MAX_EVENT_UTC"].max(), recent["STREAM"].nunique(),
+             "feeds that delivered data in the last hour", None),
+            (2, "Processing", "Databricks Structured Streaming", last,
+             int(recent["ROWS_IN"].sum()), "rows processed in the last hour", lag),
+            (3, "Warehouse load", "Snowflake MERGE task", last_load, int(merged),
+             "rows merged in the last hour", None),
+            (4, "Serving", "Streamlit and Claude (MCP)", served, flagged,
+             "flagged hours on the live panel (24 h)", None),
+        ]  # fmt: skip
+        return pd.DataFrame(rows, columns=_cols("pipeline_status"))
+
     # -- ops tables
     @cached_property
     def stream_batches(self) -> pd.DataFrame:

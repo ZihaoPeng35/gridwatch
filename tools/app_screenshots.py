@@ -18,6 +18,7 @@ OUT = Path(__file__).resolve().parents[1] / "data" / "deck" / "screens"
 # sidebar label -> (file, text that appears once the page has its data)
 PAGES = {
     "Q4 Live panel": ("q4_live.png", "Newest actual"),
+    "Pipeline status": ("pipeline.png", "newest source interval"),
     "Q1 Where & when": ("q1_ranking.png", "misses most"),
     "Overview": ("overview.png", "Balancing authorities"),
     "Data checks": ("checks.png", "passed"),

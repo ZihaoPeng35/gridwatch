@@ -45,7 +45,7 @@ OUT_SCRIPTS = OUT_DIR / "GridWatch_Final_scripts.md"
 SCREENS = ROOT / "data" / "deck" / "screens"
 DEMOS = ROOT / "data" / "deck" / "demos"
 # demo slide -> (silent screen recording, its planned length in seconds)
-DEMO_CLIPS = {"pipeline": ("pipeline_demo.mp4", 30), "app": ("app_demo.mp4", 120)}
+DEMO_CLIPS = {"pipeline": ("pipeline_demo.mp4", 60), "app": ("app_demo.mp4", 120)}
 WPM = 120  # speaking pace for the timings: non-native speakers, with pauses
 # The full NYISO nodal history, measured from the source (tools/validate_sources.py, Oct 26;
 # docs/plan.md "Data scope"): 261 monthly zips, ~12 GB zipped, ~63 GB raw, ~1 B rows.
@@ -1491,15 +1491,19 @@ def demo_slide(deck: Deck, key: str, speaker: str, heading: str, shots: list) ->
 
 
 def s_demo_pipeline(deck: Deck, d: dict):
-    run_s = round(ST["execution_seconds_median"])
+    """Real cloud consoles first (they are real services), then the app's Pipeline status page,
+    which shows every stage's newest activity on one screen (end to end, right now)."""
     demo_slide(deck, "pipeline", "edgar", "Live demo: the pipeline running", [
-        ("0:00", "0:12", "GCP console: Cloud Run → Jobs → the NYISO poller → Executions",
-         "Here is Cloud Run. The NYISO poller runs every five minutes, and every run is green."),
-        ("0:12", "0:18", "open the newest execution",
-         f"One run takes about {run_s} seconds."),
-        ("0:18", "0:30", "Databricks → Jobs → gridwatch-stream → Runs",
-         "And here is Databricks. The stream job runs every fifteen minutes and picks up the new "
-         "files."),
+        ("0:00", "0:15", "GCP Cloud Run → the NYISO poller → Executions, then Databricks → "
+                         "gridwatch-stream → Runs (content area only, no page header)",
+         "These are the real cloud services. The poller runs every five minutes, and "
+         "Databricks processes the new files every fifteen minutes."),
+        ("0:15", "0:45", "GridWatch app → Pipeline status: the four stages, left to right",
+         "Here the whole pipeline is on one page. New source data arrived minutes ago, "
+         "Databricks processed it, Snowflake loaded it, and the app serves it."),
+        ("0:45", "1:00", "scroll to the charts: micro-batches and lag per hour",
+         "And the charts show it ran every hour without a gap. We recorded this while the "
+         "pipeline was running."),
     ])  # fmt: skip
 
 

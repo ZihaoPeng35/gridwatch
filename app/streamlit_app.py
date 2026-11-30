@@ -30,6 +30,7 @@ st.set_page_config(page_title="GridWatch", layout="wide")
 
 PAGES = [
     "Overview",
+    "Pipeline status",
     "Q1 Where & when",
     "Q2 Why",
     "Q3 Cost",
@@ -846,6 +847,109 @@ def page_q4() -> None:
         _live_body(int(hours), entity_type)
 
 
+_STAGE_METRIC = {
+    1: "newest source interval",
+    2: "last micro-batch",
+    3: "last warehouse load",
+    4: "newest hour served",
+}
+
+
+def age_text(ts) -> str:
+    """How long ago a UTC timestamp was, in words a viewer reads at a glance."""
+    if ts is None or pd.isna(ts):
+        return "n/a"
+    now = pd.Timestamp.now(tz="UTC").tz_localize(None)
+    mins = (now - pd.Timestamp(ts)).total_seconds() / 60
+    if mins < 1:
+        return "just now"
+    if mins < 90:
+        return f"{mins:.0f} min ago"
+    if mins < 48 * 60:
+        return f"{mins / 60:.1f} h ago"
+    return f"{mins / 1440:.1f} days ago"
+
+
+def page_pipeline() -> None:
+    st.title("Pipeline status: is data flowing end to end?")
+    st.caption(
+        "Each stage of the pipeline leaves a timestamp in the warehouse. Four recent times, in "
+        "this order, mean new data is moving from the sources to this app right now."
+    )
+    st.markdown(
+        "**Cloud Run pollers → Cloud Storage + Pub/Sub → Databricks → Snowflake → "
+        "Streamlit / Claude**"
+    )
+    if st.button("Refresh now", key="pipe_refresh"):
+        _cached_live.clear()
+    df = load("pipeline_status")
+    if empty(df, "No pipeline activity recorded yet."):
+        return
+    df = df.sort_values("STAGE_KEY")
+    now = pd.Timestamp.now(tz="UTC").tz_localize(None)
+    ages = {
+        int(r["STAGE_KEY"]): (now - pd.Timestamp(r["LAST_UTC"])).total_seconds() / 60
+        for _, r in df.iterrows()
+        if pd.notna(r["LAST_UTC"])
+    }
+    moving = [ages.get(k) for k in (1, 2, 3)]
+    if all(a is not None and a < 90 for a in moving):
+        st.success(
+            f"Live: every stage moved in the last {max(moving):.0f} minutes, from the source "
+            "data to the warehouse."
+        )
+    else:
+        st.info("The stream is not running right now; these are the last recorded times.")
+    cols = st.columns(len(df))
+    for i, (_, r) in enumerate(df.iterrows()):  # no zip(strict=): SiS may run Python < 3.10
+        k = int(r["STAGE_KEY"])
+        with cols[i]:
+            st.markdown(f"**{k}. {r['STAGE']}**")
+            st.caption(str(r["TOOL"]))
+            st.metric(_STAGE_METRIC.get(k, "last activity"), age_text(r["LAST_UTC"]))
+            detail = f"{fmt_ts(r['LAST_UTC'])}"
+            if pd.notna(r["ACTIVITY"]):
+                detail += f" · {int(r['ACTIVITY']):,} {r['ACTIVITY_LABEL']}"
+            if pd.notna(r["LAG_SECONDS"]):
+                detail += f" · lag {float(r['LAG_SECONDS']) / 60:.0f} min behind the source"
+            st.caption(detail)
+    b = load("check_stream_batches", hours=48)
+    if b is not None and not b.empty:
+        st.subheader("The stream over its last 48 hours")
+        st.caption("Each bar is one hour of micro-batches; gaps would show the stream stopping.")
+        d = b.copy()
+        d["HOUR_UTC"] = pd.to_datetime(d["HOUR_UTC"])
+        d["AVG_LAG_MIN"] = pd.to_numeric(d["AVG_LAG_SECONDS"], errors="coerce") / 60
+        c1, c2 = st.columns(2)
+        with c1:
+            show_chart(
+                alt.Chart(d)
+                .mark_bar()
+                .encode(
+                    x=alt.X("HOUR_UTC:T", title="Hour (UTC)"),
+                    y=alt.Y("N_BATCHES:Q", title="Micro-batches", stack=True),
+                    color=alt.Color("STREAM:N", title="Feed"),
+                    tooltip=["STREAM", "HOUR_UTC", "N_BATCHES", "ROWS_IN"],
+                )
+                .properties(height=260, title="Micro-batches per hour")
+            )
+        with c2:
+            # day-ahead / look-ahead feeds post future intervals (negative lag): measured feeds only
+            measured = d[d["AVG_LAG_MIN"] >= 0]
+            show_chart(
+                alt.Chart(measured)
+                .mark_line(point=True)
+                .encode(
+                    x=alt.X("HOUR_UTC:T", title="Hour (UTC)"),
+                    y=alt.Y("AVG_LAG_MIN:Q", title="Minutes"),
+                    color=alt.Color("STREAM:N", title="Feed"),
+                    tooltip=["STREAM", "HOUR_UTC", alt.Tooltip("AVG_LAG_MIN:Q", format=".1f")],
+                )
+                .properties(height=260, title="Average lag behind the source")
+            )
+    sql_expander("pipeline_status", "check_stream_batches")
+
+
 def page_checks() -> None:
     st.title("Data checks: proving the numbers")
     st.write(
@@ -974,6 +1078,7 @@ def page_about() -> None:
 
 RENDER = {
     "Overview": page_overview,
+    "Pipeline status": page_pipeline,
     "Q1 Where & when": page_q1,
     "Q2 Why": page_q2,
     "Q3 Cost": page_q3,

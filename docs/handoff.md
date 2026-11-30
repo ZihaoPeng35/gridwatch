@@ -13,9 +13,9 @@ team chat before changing anything under `ingest/`, `lake/`, `streaming/`, `batc
 2. Check every number on your slides against the file it came from (table below). The deck
    reads them from `docs/evidence/`, so a wrong number means wrong evidence, not a typo.
 3. Rehearse with a timer. The scripts are short and in plain English on purpose (none of us
-   is a native speaker), timed at 120 words per minute: Edgar ~3.8 min (slides 1–7, with the
-   30 s pipeline demo), Lewen ~2.0 min (8–10), Wenyu ~2.3 min (11–14), Xuefei ~4.2 min (15–20,
-   with the 2 min app and Claude demo). Total ~12.3 min, which leaves 2–3 min of slack inside
+   is a native speaker), timed at 120 words per minute: Edgar ~4.3 min (slides 1–7, with the
+   60 s pipeline demo), Lewen ~2.0 min (8–10), Wenyu ~2.3 min (11–14), Xuefei ~4.2 min (15–20,
+   with the 2 min app and Claude demo). Total ~12.8 min, which leaves 2 min of slack inside
    the ~15 minutes.
 4. Record your own part from the frozen deck (the recording plan at the end).
 
@@ -108,7 +108,8 @@ After that nobody needs a cloud account to record. Details and commands (in Chin
 3. Once the Q4 panel's data age is under an hour, record the two silent demo videos in 16:9
    (set the screen to 2560×1440 first), browser full screen (no address bar, account or project
    ID on screen), following the shot lists on the demo slides:
-   `data\deck\demos\pipeline_demo.mp4` (~30 s) and `data\deck\demos\app_demo.mp4` (~2 min).
+   `data\deck\demos\pipeline_demo.mp4` (~60 s: the Cloud Run and Databricks run lists, then
+   the app's Pipeline status page) and `data\deck\demos\app_demo.mp4` (~2 min).
    The Claude question: "Which balancing authorities or NYISO zones raised live alerts in the
    last 24 hours, and how far above their norm were they?"
 4. Retake the Q4 screenshot for its slide while the data is live: run the app locally

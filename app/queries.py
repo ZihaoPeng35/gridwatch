@@ -166,6 +166,12 @@ _Q = [
         {"hours": 48},
         ttl=120,
     ),
+    Query(
+        "pipeline_status",
+        "checks/pipeline_status.sql",
+        "Pipeline status: the newest activity of each stage",
+        ttl=120,
+    ),
 ]
 QUERIES: dict[str, Query] = {q.name: q for q in _Q}
 

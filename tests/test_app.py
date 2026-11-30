@@ -410,6 +410,7 @@ def test_streamlit_app_runs_every_page_in_demo_mode(monkeypatch, demo):
         assert not at.exception
         for page in (
             "Overview",
+            "Pipeline status",
             "Q1 Where & when",
             "Q2 Why",
             "Q3 Cost",

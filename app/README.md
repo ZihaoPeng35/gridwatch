@@ -9,7 +9,7 @@ Stage 4: the analysis SQL, the Streamlit app and the MCP server, all on the Snow
 | `sql/checks/*.sql` | "Prove the numbers": keys and SCD2 joins, rows per year, null shares, EIA vs NYISO per day, region-day sums, one hand-checkable hour, reconciliation, stream health |
 | `queries.py` | Registry of the SQL files (binds and defaults) and the bind plumbing |
 | `db.py` | The only data access: Snowpark session (SiS), snowflake-connector (local / MCP) or demo data |
-| `streamlit_app.py` | Pages: Overview, Q1 Where & when, Q2 Why, Q3 Cost, Q4 Live panel, Data checks, About |
+| `streamlit_app.py` | Pages: Overview, Pipeline status (each stage's newest activity, source to app), Q1 Where & when, Q2 Why, Q3 Cost, Q4 Live panel, Data checks, About |
 | `mcp_server.py`, `mcp_tools.py`, `sql_guard.py` | MCP server (stdio) with six read-only tools |
 | `demo_data.py` | Synthetic data with the contract columns, for tests and `GRIDWATCH_DEMO=1` |
 | `dw_schema.py` | Contract tables/columns and metric definitions (tests check it against the DDL) |
