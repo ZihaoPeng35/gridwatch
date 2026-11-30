@@ -12,19 +12,19 @@ team chat before changing anything under `ingest/`, `lake/`, `streaming/`, `batc
    same text is in each slide's speaker notes in `docs/checkin/final/GridWatch_Final.pptx`.
 2. Check every number on your slides against the file it came from (table below). The deck
    reads them from `docs/evidence/`, so a wrong number means wrong evidence, not a typo.
-3. Rehearse once with a timer. The scripts are short and in plain English on purpose (none of
-   us is a native speaker), timed at 120 words per minute: Edgar ~3.2 min (slides 1–6) plus a
-   30 s live view of the pipeline, Lewen ~2.0 min (7–9), Wenyu ~2.3 min (10–13), Xuefei ~2.3
-   min (14–18) plus a ~2 min demo in slide 17. Total ~12.5 min, which leaves 2–3 min of slack
-   inside the ~15 minutes.
-4. Join one full dry run before Dec 5.
+3. Rehearse with a timer. The scripts are short and in plain English on purpose (none of us
+   is a native speaker), timed at 120 words per minute: Edgar ~3.8 min (slides 1–7, with the
+   30 s pipeline demo), Lewen ~2.0 min (8–10), Wenyu ~2.3 min (11–14), Xuefei ~4.2 min (15–20,
+   with the 2 min app and Claude demo). Total ~12.3 min, which leaves 2–3 min of slack inside
+   the ~15 minutes.
+4. Record your own part from the frozen deck (the recording plan at the end).
 
 | Slides | Speaker | Numbers come from |
 |---|---|---|
-| 1–6 | Edgar (problem, sources, architecture, streaming) | `docs/evidence/final/stream_summary.json`, `lake/summary.json`, `lake/revisions.json`, `eda/eda.json` (look-ahead revisions) |
-| 7–9 | Lewen (lakehouse, EDA) | `lake/summary.json`, `eda/eda.json`, `lake/cross_source.json` |
-| 10–13 | Wenyu (model, SCD2, queries, proof) | `warehouse/tables.json`, `warehouse/loads.json`, `warehouse/summary.json` (query times), `reconciliation/`, `numbers/`, `scd2/`, `cloudsql/`, `warehouse/queries/list_bas.csv` |
-| 14–18 | Xuefei (Q1–Q4, demo, conclusions) | `warehouse/queries/q1_*.csv`, `q2_*.csv`, `q3_zone_cost.csv`, `q4_live.csv` |
+| 1–7 | Edgar (problem, sources, architecture, streaming, pipeline demo) | `docs/evidence/final/stream_summary.json`, `lake/summary.json`, `lake/revisions.json`, `eda/eda.json` (look-ahead revisions) |
+| 8–10 | Lewen (lakehouse, EDA) | `lake/summary.json`, `eda/eda.json`, `lake/cross_source.json` |
+| 11–14 | Wenyu (model, SCD2, queries, proof) | `warehouse/tables.json`, `warehouse/loads.json`, `warehouse/summary.json` (query times), `reconciliation/`, `numbers/`, `scd2/`, `cloudsql/`, `warehouse/queries/list_bas.csv` |
+| 15–20 | Xuefei (Q1–Q4, app demo, conclusions) | `warehouse/queries/q1_*.csv`, `q2_*.csv`, `q3_zone_cost.csv`, `q4_live.csv` |
 
 ## Read first (15 min)
 
@@ -48,12 +48,12 @@ team chat before changing anything under `ingest/`, `lake/`, `streaming/`, `batc
 
 | # | Item | Done as |
 |---|---|---|
-| 1 | Final deck and speaker scripts | `tools/build_final_deck.py` → `docs/checkin/final/` (18 slides + 6 appendix, notes, plain-English scripts with timings; the slides follow the six rubric criteria). Numbers are read from `docs/evidence/`, never typed. |
-| 2 | Findings storyline Q1–Q4 | Slides 14–17, and the conclusions on slide 18 |
+| 1 | Final deck and speaker scripts | `tools/build_final_deck.py` → `docs/checkin/final/` (20 slides + 6 appendix, notes, plain-English scripts with timings; the slides follow the six rubric criteria; two demo slides embed pre-recorded videos). Numbers are read from `docs/evidence/`, never typed. |
+| 2 | Findings storyline Q1–Q4 | Slides 15–19, and the conclusions on slide 20 |
 | 3 | Streamlit polish | Units (°F), readable legends, chart titles, a computed key finding per section, About page with pipeline, team, "how the numbers are proved" and a data dictionary from `app/dw_schema.py`. Deployed to Streamlit in Snowflake Nov 29. |
-| 4 | EDA write-up | Slides 8–9: the error distribution, blank cells per year, outliers, dq_suspect BAs, and a table of each surprise and the design decision it drove |
-| 5 | Data model, queries and reconciliation story | Slides 10–13 (slide 12: one real query and why the queries are fast) |
-| 6 | Optional: architecture diagram, data dictionary | Slide 3 (native shapes, stage colours); the About page. The NWS poller was not built (it needs a new Scheduler job; not worth it for the demo). |
+| 4 | EDA write-up | Slides 9–10: the error distribution, blank cells per year, outliers, dq_suspect BAs, and a table of each surprise and the design decision it drove |
+| 5 | Data model, queries and reconciliation story | Slides 11–14 (slide 13: one real query and why the queries are fast) |
+| 6 | Optional: architecture diagram, data dictionary | Slide 4 (native shapes, stage colours); the About page. The NWS poller was not built (it needs a new Scheduler job; not worth it for the demo). |
 
 ## Findings (data to Nov 26; the deck recomputes them from the evidence)
 
@@ -78,7 +78,7 @@ team chat before changing anything under `ingest/`, `lake/`, `streaming/`, `batc
   `docs/evidence/`. All Q1–Q4 results were recomputed on Databricks Gold with independent Spark
   SQL: 66/66 match (`tools/check_numbers.py`). Re-run it after any SQL change.
 
-## Reconciliation story (slide 10)
+## Reconciliation story (slide 14)
 
 The latest result is **159/159 checks passed** after the final history load
 (`docs/evidence/reconciliation/reconciliation_20261126.*`). The bugs it caught:
@@ -91,32 +91,47 @@ The latest result is **159/159 checks passed** after the final history load
 Each one now has a fix and a guard. `docs/interfaces.md` ("Exports") explains how revisions are
 reconciled.
 
-## Recording day (Dec 5) checklist
+## Recording plan: each member records their own part
 
-1. **Databricks is paused** (since Nov 29) to save the Free Edition quota. The day before, run the one catch-up run; 2–3 h before recording, unpause. Both commands are in `docs/plan.md` ("Incident: Databricks Free Edition usage limit"). Avoid ad-hoc SQL-warehouse queries on recording day. During the demo, the GCP console, the Databricks Jobs page, the Q4 panel and the Data checks page (stream micro-batches) cost no Databricks compute except the job runs themselves.
-2. Sign in to gcloud if needed (`gcloud auth login`; the scripts stop early when it has expired). Then run `tools\gcp\status.ps1`: all schedulers ENABLED, 0 failed executions.
-3. Set the Snowflake task to every 15 minutes:
-   ```
-   python -m models.snowflake.deploy apply --files 05 --var "TASK_SCHEDULE=15 MINUTE"
-   ```
-   Then run `ALTER TASK GRIDWATCH.OPS.LOAD_ALL_TASK RESUME`.
-4. Start Cloud SQL: `gcloud sql instances patch gridwatch-ref --activation-policy=ALWAYS`.
-5. Fresh screenshots for slide 17: run the app locally against Snowflake
-   (`SNOWFLAKE_CONNECTION=gridwatch_ro`, port 8517), then `python tools/app_screenshots.py`
-   (needs `pip install playwright`; it uses the installed Chrome).
-6. Record the demo (run sheet at the end of the scripts file). Share only the app windows, full screen: the
-   recording must not show keys, browser address bars, account URLs or the GCP project ID.
-7. Export the evidence (what each one proves: `docs/evidence/README.md`):
-   - `tools\gcp\export_evidence.ps1 -Freshness 30d`, then `$env:GRIDWATCH_EVIDENCE_DIR = 'final'; python tools/summarize_stream_evidence.py` (PowerShell)
-   - `python tools/export_lake_evidence.py`
-   - `python tools/export_warehouse_evidence.py`
-   - `python tools/reconcile.py`
-   - `python tools/check_numbers.py`
-8. Rebuild the deck from the new evidence and export it: `python tools/build_final_deck.py`, then
-   `tools\export_deck.ps1 docs\checkin\final\GridWatch_Final.pptx data\deck\final_png`. Commit
-   the evidence, then `tools\package_submission.ps1` builds the zip (repo at HEAD + deck, PDF,
-   scripts; no data).
-9. Teardown:
-   - `tools\gcp\99_teardown.ps1 -DryRun`, then without `-DryRun`. This pauses the schedulers, stops Cloud SQL, pauses the Databricks stream, and suspends the Snowflake task and warehouse.
-   - After the video is submitted: `-Delete -DryRun` lists what would go; then `-Delete` (it asks for `DELETE`).
-   - Optional DROPs: the commented section of `models/snowflake/99_teardown.sql`.
+The live services are needed only once, on Dec 1, to freeze the deck and record the two demos.
+After that nobody needs a cloud account to record. Details and commands (in Chinese):
+`docs/checkin/final/GridWatch_演讲指南.md`; the run sheet is at the end of the scripts file.
+
+**Dec 1 (Edgar): freeze the deck and record the demos**
+
+1. Sign in to gcloud (`gcloud auth login`); `tools\gcp\status.ps1` shows every scheduler
+   ENABLED.
+2. Databricks catch-up run, then switch the stream on (commands in `docs/plan.md`, "Incident:
+   Databricks Free Edition usage limit"). Set the Snowflake task to every 15 minutes:
+   `python -m models.snowflake.deploy apply --files 05 --var "TASK_SCHEDULE=15 MINUTE"`, then
+   `ALTER TASK GRIDWATCH.OPS.LOAD_ALL_TASK RESUME;` in Snowsight.
+3. Once the Q4 panel's data age is under an hour, record the two silent demo videos, 1920×1080,
+   browser full screen (no address bar, account or project ID on screen), following the shot
+   lists on the demo slides: `data\deck\demos\pipeline_demo.mp4` (~30 s) and
+   `data\deck\demos\app_demo.mp4` (~2 min).
+4. `tools\freeze_deck.ps1`: exports all the evidence (stream, lake, warehouse, reconciliation,
+   numbers check), builds the deck and the scripts with the demo videos embedded, sets them to
+   play when their slide appears, and exports the PDF. Commit `docs/evidence/`.
+5. Pause everything: `tools\gcp\99_teardown.ps1 -DryRun`, then without `-DryRun`. Keep the
+   resources (do not delete) until the video is submitted, in case a demo must be redone.
+6. Send the frozen `GridWatch_Final.pptx` to everyone. Nobody rebuilds it after this.
+
+**Dec 2–4 (everyone): record your part**
+
+- PowerPoint → Record → From current slide, starting on your first slide: Edgar 1, Lewen 8,
+  Wenyu 11, Xuefei 15. On a demo slide the video starts by itself; speak over it at the time
+  marks and move on only when it ends. A slide can be re-recorded on its own.
+- In a copy, delete the other speakers' slides, then File → Export → Create a Video (1080p, use
+  recorded timings and narrations). Same settings for everyone: slide show full screen, camera
+  on or off for all, a quiet room, 1–2 s of silence at the start and the end.
+
+**Dec 5: edit and submit**
+
+1. Join the four videos in order (Clipchamp), cut at each speaker's first slide, trim the
+   silence, even out the volume, export one 1080p MP4. Watch it once: about 15 minutes, clear
+   audio, nothing private on screen.
+2. `tools\package_submission.ps1` builds the zip (repo at HEAD + deck, PDF, scripts; no data).
+3. Submit on Canvas: the GitHub link (text box), the zip and the MP4.
+4. After the submission is confirmed: `tools\gcp\99_teardown.ps1 -Delete -DryRun`, then
+   `-Delete` (it asks for `DELETE`); optional DROPs in `models/snowflake/99_teardown.sql`. Then
+   check the GCP billing page.

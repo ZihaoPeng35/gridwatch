@@ -120,13 +120,18 @@ CI (`.github/workflows/ci.yml`) runs ruff and pytest on every push. After CI pas
 
 The deck and the speaker scripts are generated from `docs/evidence/`, so re-exporting the
 evidence and rebuilding updates every number. They stay local (`docs/checkin/` is gitignored).
+Two demo slides embed silent screen recordings from `data/deck/demos/` (`pipeline_demo.mp4`,
+`app_demo.mp4`); each member records their own part and speaks over them (`docs/handoff.md`).
 
 ```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\freeze_deck.ps1              # all evidence + deck + PDF (the freeze)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\freeze_deck.ps1 -SkipEvidence  # deck + PDF only
 .venv\Scripts\python.exe tools\app_screenshots.py      # app screenshots (local app on port 8517; needs playwright)
-.venv\Scripts\python.exe tools\build_final_deck.py     # docs\checkin\final\GridWatch_Final.pptx + _scripts.md
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\export_deck.ps1 docs\checkin\final\GridWatch_Final.pptx data\deck\final_png
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\package_submission.ps1   # zip: repo at HEAD + deck, no data
 ```
+
+`freeze_deck.ps1` runs `tools/build_final_deck.py`, `tools/deck_autoplay.ps1` (the demo videos
+play when their slide appears) and `tools/export_deck.ps1` (PDF and slide images).
 
 ## Quick start (local)
 

@@ -7,7 +7,11 @@ read, never typed).
 
 Both outputs are gitignored (decks and reports stay local). Screenshots are optional: put PNGs
 in data/deck/screens/ (q4_live.png, q1_ranking.png) and the deck uses them; otherwise it draws
-a placeholder. Re-run after the evidence is re-exported on recording day.
+a placeholder. The two demo slides embed silent screen recordings from data/deck/demos/
+(pipeline_demo.mp4, app_demo.mp4); until they exist, the slides show the shot list to record.
+Each speaker records their own part and speaks over the demo video (split recording); the
+scripts carry time marks for that. tools/freeze_deck.ps1 exports the evidence, builds this, and
+sets the videos to play on entry (tools/deck_autoplay.ps1, which needs the local PowerPoint).
 Style follows the Week 8 deck: navy title slides, white content slides, light cards, amber
 accent, Calibri. Each content slide carries a chip with the stage and the speaker.
 """
@@ -17,7 +21,9 @@ from __future__ import annotations
 import csv
 import json
 import re
+import shutil
 import statistics
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -37,6 +43,9 @@ OUT_DIR = ROOT / "docs" / "checkin" / "final"
 OUT = OUT_DIR / "GridWatch_Final.pptx"
 OUT_SCRIPTS = OUT_DIR / "GridWatch_Final_scripts.md"
 SCREENS = ROOT / "data" / "deck" / "screens"
+DEMOS = ROOT / "data" / "deck" / "demos"
+# demo slide -> (silent screen recording, its planned length in seconds)
+DEMO_CLIPS = {"pipeline": ("pipeline_demo.mp4", 30), "app": ("app_demo.mp4", 120)}
 WPM = 120  # speaking pace for the timings: non-native speakers, with pauses
 # The full NYISO nodal history, measured from the source (tools/validate_sources.py, Oct 26;
 # docs/plan.md "Data scope"): 261 monthly zips, ~12 GB zipped, ~63 GB raw, ~1 B rows.
@@ -514,7 +523,7 @@ def line_chart(slide, x, y, w, h, cats, series, *, title, colors, fmt='0.0"%"', 
 @dataclass
 class Deck:
     prs: Presentation = field(default_factory=Presentation)
-    script: list = field(default_factory=list)  # (speaker, slide no, title, notes)
+    script: list = field(default_factory=list)  # (speaker, slide no, title, notes, seconds)
 
     def __post_init__(self):
         self.prs.slide_width, self.prs.slide_height = Inches(13.333), Inches(7.5)
@@ -544,10 +553,11 @@ class Deck:
         s._gw = (speaker, n, heading)
         return s
 
-    def notes(self, s, body: str):
+    def notes(self, s, body: str, seconds: float | None = None):
+        """`seconds`: a fixed duration (a demo slide lasts as long as its video), else words/WPM."""
         s.notes_slide.notes_text_frame.text = body
         speaker, n, heading = s._gw
-        self.script.append((speaker, n, heading, body))
+        self.script.append((speaker, n, heading, body, seconds))
 
 
 # ------------------------------------------------------------------ slides
@@ -792,9 +802,7 @@ def s_streaming(deck: Deck, d: dict):
         f"minutes, Databricks reads only the new files, starting from a checkpoint. In "
         f"{d['stream_days']:.0f} days we ran {fmt_int(ST['executions'])} times with "
         f"{ST['executions_failed']} failures, and the data reached us about {d['lag_min']} "
-        f"minutes after real time. [DEMO, about 30 s: the GCP console with the Cloud Run "
-        f"executions every 5 minutes, then the Databricks Jobs page with gridwatch-stream runs "
-        f"every 15 minutes.]")  # fmt: skip
+        f"minutes after real time. Let me show you the pipeline running.")  # fmt: skip
 
 
 def s_revisions(deck: Deck, d: dict):
@@ -1348,11 +1356,9 @@ def s_q4(deck: Deck, d: dict):
             {"italic": True})]],
          size=12, color=WHITE, space_after=6)  # fmt: skip
     deck.notes(s,
-        "Question four: can we see a miss live? [DEMO: switch to the app, Q4 Live panel.] This "
-        "panel compares live demand with the forecast. An hour is marked elevated when its "
-        "error is unusual for that operator, and alert when it is much higher. [DEMO: open "
-        "'SQL behind this'.] We can also ask Claude. [DEMO: ask Claude which operators are "
-        "alerting now.] Claude can only read the data. It cannot change anything.")  # fmt: skip
+        "Question four: can we see a miss live? We built a live panel that compares live "
+        "demand with the forecast for every operator and New York zone, and we connected "
+        "Claude to the warehouse. Let me show you.")  # fmt: skip
 
 
 def s_conclusions(deck: Deck, d: dict):
@@ -1427,6 +1433,92 @@ def a_lessons(deck: Deck, d: dict):
          "Next: live NWS observations in the panel · the full ~1 B-row nodal price history · "
          "alerts pushed to operators through Pub/Sub", size=12, color=GREY)  # fmt: skip
     deck.notes(s, "Backup: engineering lessons and next steps.")
+
+
+def clip_seconds(path: Path, default: float) -> float:
+    """Length of a video in seconds (ffprobe), or `default` when there is no video or no ffprobe."""
+    exe = shutil.which("ffprobe")
+    if not (exe and path.exists()):
+        return default
+    out = subprocess.run([exe, "-v", "error", "-show_entries", "format=duration", "-of",
+                          "csv=p=0", str(path)], capture_output=True, text=True)  # fmt: skip
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        return default
+
+
+def poster_for(path: Path, label: str) -> Path:
+    """First-second frame of the video as its poster (ffmpeg), else a plain navy card."""
+    poster = path.with_suffix(".poster.png")
+    exe = shutil.which("ffmpeg")
+    stale = not poster.exists() or poster.stat().st_mtime < path.stat().st_mtime
+    if exe and stale:
+        subprocess.run([exe, "-y", "-v", "error", "-ss", "1", "-i", str(path), "-frames:v", "1",
+                        str(poster)], check=False)  # fmt: skip
+    if not poster.exists():
+        from PIL import Image, ImageDraw
+
+        im = Image.new("RGB", (1600, 900), (0x12, 0x24, 0x38))
+        ImageDraw.Draw(im).text((80, 430), f"{label}  (click to play)", fill=(255, 255, 255))
+        im.save(poster)
+    return poster
+
+
+def demo_slide(deck: Deck, key: str, speaker: str, heading: str, shots: list) -> None:
+    """A full-slide demo video; `shots` = (start, end, what the video shows, what to say)."""
+    fname, planned = DEMO_CLIPS[key]
+    path = DEMOS / fname
+    s = deck.slide(speaker, heading)
+    if path.exists():
+        s.shapes.add_movie(str(path), 0, 0, deck.prs.slide_width, deck.prs.slide_height,
+                           poster_frame_image=str(poster_for(path, heading)),
+                           mime_type="video/mp4")  # fmt: skip
+        seconds = clip_seconds(path, planned)
+    else:
+        seconds = planned
+        box(s, 0.6, 1.5, 12.15, 5.35, fill=CARD, line=BLUE, dash=True)
+        text(s, 0.9, 1.65, 11.6, 0.45,
+             f"Demo video not recorded yet: a silent screen recording of about {planned} s at "
+             f"data/deck/demos/{fname} (1920×1080, browser full screen)", size=14, bold=True,
+             color=BLUE)  # fmt: skip
+        text(s, 0.9, 2.3, 11.6, 4.4,
+             [[(f"{a}–{b}   ", {"bold": True, "color": AMBER}), (what, {})]
+              for a, b, what, _ in shots],
+             size=15, space_after=10)  # fmt: skip
+    voice = " ".join(f"[{a}–{b} · {what}] {say}" for a, b, what, say in shots)
+    deck.notes(s, voice, seconds=seconds)
+
+
+def s_demo_pipeline(deck: Deck, d: dict):
+    run_s = round(ST["execution_seconds_median"])
+    demo_slide(deck, "pipeline", "edgar", "Live demo: the pipeline running", [
+        ("0:00", "0:12", "GCP console: Cloud Run → Jobs → the NYISO poller → Executions",
+         "Here is Cloud Run. The NYISO poller runs every five minutes, and every run is green."),
+        ("0:12", "0:18", "open the newest execution",
+         f"One run takes about {run_s} seconds."),
+        ("0:18", "0:30", "Databricks → Jobs → gridwatch-stream → Runs",
+         "And here is Databricks. The stream job runs every fifteen minutes and picks up the new "
+         "files."),
+    ])  # fmt: skip
+
+
+def s_demo_app(deck: Deck, d: dict):
+    demo_slide(deck, "app", "xuefei", "Live demo: the Q4 panel and Claude", [
+        ("0:00", "0:20", "Streamlit Q4 Live panel, top: Newest actual, Data age, Alerts",
+         "This is our live panel. The newest data is less than an hour old, and here are the "
+         "alerts right now."),
+        ("0:20", "0:45", "scroll to the alerts table",
+         "Each row is one operator or zone in one hour. Elevated means the error is above its "
+         "normal level. Alert means it is one and a half times the normal level or more."),
+        ("0:45", "1:00", "open “SQL behind this”",
+         "Every number on this page comes from SQL, and you can see it here."),
+        ("1:00", "1:15", "switch to Claude and type the question",
+         "We can also ask Claude. Here we ask which operators are alerting now."),
+        ("1:15", "2:00", "Claude calls live_alerts and answers; hold on the answer",
+         "Claude uses our read-only tools and answers from the warehouse. It can only read the "
+         "data. It cannot change anything."),
+    ])  # fmt: skip
 
 
 # ------------------------------------------------------------------ appendix
@@ -1534,42 +1626,48 @@ def write_scripts(deck: Deck) -> str:
     lines = [
         "# GridWatch final presentation: speaker scripts",
         "",
-        f"Generated by `tools/build_final_deck.py` from `docs/evidence/` (timings at {WPM} "
-        "words per minute). The same text is in each slide's speaker notes. Bracketed "
-        "[DEMO ...] lines are cues, not words to say.",
+        f"Generated by `tools/build_final_deck.py` from `docs/evidence/`. Timings: {WPM} words "
+        "per minute on slides; a demo slide lasts as long as its video. The same text is in "
+        "each slide's speaker notes. Bracketed [...] parts are cues (on a demo slide: the time "
+        "in the video and what it shows), not words to say.",
         "",
     ]
-    total = 0.0
+    total, first = 0.0, {}
     for key, (name, stage, what) in SPEAKERS.items():
-        parts = [(n, h, b) for sp, n, h, b in deck.script if sp == key]
-        words = sum(len(CUE.sub("", b).split()) for _, _, b in parts)  # cues are not spoken
-        mins = words / WPM
+        parts = [(n, h, b, sec) for sp, n, h, b, sec in deck.script if sp == key]
+        first[key] = parts[0][0]
+        words = sum(len(CUE.sub("", b).split()) for _, _, b, sec in parts if sec is None)
+        demo_s = sum(sec for *_, sec in parts if sec is not None)
+        mins = words / WPM + demo_s / 60
         total += mins
+        demo = f" + {demo_s:.0f} s of demo video" if demo_s else ""
         lines += [f"## Stage {stage}: {what} ({name})", "",
-                  f"Slides {', '.join(str(n) for n, _, _ in parts)} · {words} words · "
+                  f"Slides {', '.join(str(p[0]) for p in parts)} · {words} words{demo} · "
                   f"about {mins:.1f} min", ""]  # fmt: skip
-        for n, h, b in parts:
+        for n, h, b, _ in parts:
             lines += [f"### Slide {n}: {h or 'Title'}", "", b, ""]
-    n_stream = next(n for _, n, h, _ in deck.script if h.startswith("Streaming"))
-    n_live = next(n for _, n, h, _ in deck.script if h.startswith("Q4"))
+    demos = [(n, h) for _, n, h, _, sec in deck.script if sec is not None]
+    cuts = ", ".join(f"slide {first[k]} ({SPEAKERS[k][0].split()[0]})" for k in SPEAKERS)
     lines += [
-        f"**Total: about {total:.1f} min** (+ about 2.5 min of live demos in slides "
-        f"{n_stream} and {n_live}).",
+        f"**Total: about {total:.1f} min**, demo videos included.",
         "",
-        "## Recording run sheet",
+        "## Recording run sheet (each speaker records their own part)",
         "",
-        "1. The day before: the one Databricks catch-up run; 2-3 h before: unpause the stream "
-        "(both commands in docs/plan.md). Sign in to gcloud; `tools\\gcp\\status.ps1` shows "
-        "all schedulers ENABLED.",
-        "2. Before recording, open and warm up: the deck in slide-show mode; the Streamlit app "
-        "(Snowsight → Projects → Streamlit → GRIDWATCH_APP) on the Q4 Live panel; a Claude "
-        "chat with the GridWatch MCP server; the GCP console on the poller's Cloud Run "
-        "executions; the Databricks Jobs page for gridwatch-stream.",
-        f"3. Record the slides with every speaker. Slide {n_stream}: about 30 s of the GCP "
-        f"console (Cloud Run executions) and the Databricks Jobs page. Slide {n_live}: the Q4 "
-        "panel → 'SQL behind this' → one Claude question → back to the slides.",
-        "4. After: export the evidence and rebuild this deck (handoff.md, recording-day "
-        "checklist), then pause everything with `tools\\gcp\\99_teardown.ps1`.",
+        "1. Everyone records from the same frozen deck, built by `tools\\freeze_deck.ps1` with "
+        "the two demo videos embedded. Do not rebuild it once the team starts recording.",
+        "2. Edgar records the demo videos first, silent, 1920x1080, browser full screen (no "
+        "address bar, account or project ID on screen): "
+        + "; ".join(f"slide {n} ({h})" for n, h in demos)
+        + ". The time marks in the scripts are the shot list.",
+        "3. Each speaker: open the deck, PowerPoint → Record → From current slide, starting on "
+        "your first slide. Speak the script. On a demo slide the video starts by itself: speak "
+        "over it at the time marks and move on only when it has ended. Stop after your last "
+        "slide. In a copy of the deck delete the other speakers' slides, then File → Export → "
+        "Create a Video (1080p, use recorded timings and narrations).",
+        f"4. Editing: join the four videos in order. The cut points are each speaker's first "
+        f"slide: {cuts}. Trim the silence at each cut, even out the volume, export one 1080p "
+        f"MP4.",
+        "5. Check: about 15 minutes, clear audio, nothing private on screen.",
         "",
     ]
     return "\n".join(lines)
@@ -1578,9 +1676,9 @@ def write_scripts(deck: Deck) -> str:
 def build() -> Deck:
     d = derive()
     deck = Deck()
-    for f in (s_title, s_problem, s_sources, s_architecture, s_streaming, s_revisions,
-              s_lakehouse, s_eda, s_eda_design, s_model, s_scd2, s_queries, s_proof,
-              s_q1, s_q2, s_q3, s_q4, s_conclusions):  # fmt: skip
+    for f in (s_title, s_problem, s_sources, s_architecture, s_streaming, s_demo_pipeline,
+              s_revisions, s_lakehouse, s_eda, s_eda_design, s_model, s_scd2, s_queries,
+              s_proof, s_q1, s_q2, s_q3, s_q4, s_demo_app, s_conclusions):  # fmt: skip
         f(deck, d)
     a_divider(deck)
     for f in (a_zones, a_scope, a_engineering, a_lessons, a_evidence):

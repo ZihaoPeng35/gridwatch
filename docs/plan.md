@@ -64,8 +64,10 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 | Fri 11/27 | Done early (Nov 26): Q1–Q4 recomputed on Gold, 66/66 (`tools/check_numbers.py`). Evidence export covers Databricks (`export_lake_evidence.py`) and Snowflake (`export_warehouse_evidence.py`, all 25 query outputs). Still open: the GCP log export, which needs a fresh `gcloud auth login`. |
 | Sat 11/28 | Done early (Nov 26). Q4 alerts: two tiers. Teardown dry run: `-Delete -DryRun` lists 22 resources, which matches a full project inventory once the two buckets Cloud Build created on its own (sources, logs) were added. Cloud SQL is already stopped. Pausing now also suspends Snowflake. GCP stream evidence exported to `docs/evidence/final/`. |
 | Sun 11/29 | Done: the whole hand-off list (deck and scripts, findings, Streamlit polish deployed, EDA and data-model slides, architecture diagram, data dictionary) and the submission packaging script. EIA gap filled. |
-| Mon 11/30 – Thu 12/3 | Each member rehearses their script and checks their slides' numbers (`docs/handoff.md`). Re-run `tools/reconcile.py` and `tools/check_numbers.py` once Databricks accepts runs again. One full dry run of the demo. |
-| Fri 12/4 – Sat 12/5 | Buffer. Recording starts Dec 5. |
+| Mon 11/30 | Each member rehearses their script and checks their slides' numbers (`docs/handoff.md`). |
+| Tue 12/1 | Edgar: Databricks catch-up run, stream on, record the two demo videos, `tools\freeze_deck.ps1` (all evidence, reconciliation, numbers check, the frozen deck), then pause everything. |
+| Wed 12/2 – Fri 12/4 | Each member records their own part from the frozen deck (split recording, `docs/handoff.md`). No cloud service is needed. |
+| Sat 12/5 | Join the four parts into one MP4, package the zip, submit. Dec 6–11 is buffer. |
 
 ## Hand-off (the last ~20 %)
 
