@@ -32,6 +32,11 @@ variables:
   stream_pause:
     description: UNPAUSED to run on schedule; teardown deploys with PAUSED
     default: UNPAUSED
+  gold_hours:
+    description: >-
+      Hours of Gold the live job recomputes (back from now). After a pause longer than ~2 days,
+      run once with the hours since the pause began, or those hours never reach Gold.
+    default: "72"
 
 resources:
   jobs:
@@ -51,7 +56,8 @@ resources:
           environment_key: default
           spark_python_task:
             python_file: ./streaming/stream_job.py
-            parameters: ["--root", "${workspace.file_path}", "--catalog", "${var.catalog}"]
+            parameters: ["--root", "${workspace.file_path}", "--catalog", "${var.catalog}",
+                         "--gold-hours", "${var.gold_hours}"]
       environments:
         - environment_key: default
           spec:

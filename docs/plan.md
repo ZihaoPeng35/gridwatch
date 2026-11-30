@@ -27,7 +27,7 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 |---|---|
 | Pollers (NYISO 5 min, EIA hourly) → GCS + Pub/Sub | live since Nov 16/17, 0 failures |
 | volume-sync (Pub/Sub events → Databricks Volume; hourly reconcile; Gold exports → GCS) | live since Nov 25 |
-| Databricks live job (`gridwatch-stream`, every 15 min, ~85 s per run) | live since Nov 25; exports Gold, live alerts and the micro-batch log |
+| Databricks live job (`gridwatch-stream`, every 15 min, ~210 s per run) | live Nov 25–29; **paused since Nov 29** to save the Free Edition quota for the recording (see the incident below); exports Gold, live alerts and the micro-batch log |
 | History backfill (Cloud Run `backfill`) | done Nov 26: NYISO, EIA-930, NOAA ISD (2015+) and Open-Meteo `era5` / `forecast_d1` (2023-07+) for all 120 points |
 | Reference data + Cloud SQL SCD2 (`gridwatch-ref`) | seeded and exported (779 price nodes, 10 retired); instance stopped when idle |
 | Batch Bronze → Silver → Gold + EDA (`gridwatch-batch`) | done: Silver 290.7 M rows, Gold `ba_hour` 6.35 M, `node_price_hour` 18.4 M; EDA in `docs/evidence/eda/` (run 20261126T031942Z) |
@@ -49,7 +49,12 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 
 - **What happened:** after 73 runs (the last at 18:09 UTC) Databricks refused new runs for the whole account ("Triggering new runs ... is currently disabled temporarily"), and the SQL warehouse would not start ("Cannot create the resource, please try again later"). Nov 26–28 ran all 96 runs a day.
 - **Effect:** none on the landing side. The pollers and volume-sync keep writing to GCS and the Volume; the stream resumes from its checkpoint when the limit lifts, and the Snowflake task merges whatever exports exist. The Q4 panel shows the data's age, so it reads "not running" instead of pretending to be live. `tools/check_numbers.py` needs the SQL warehouse and waits too.
-- **For recording day:** check the day before that runs are accepted; record early in the UTC day; skip ad-hoc SQL-warehouse queries before the recording. If the limit keeps hitting, halve the stream's usage until then: `databricks bundle deploy -p <profile> --var stream_cron="0 9/30 * * * ?"` (and back to `0 9/15` for the recording).
+- **How much we get:** Databricks publishes no number, only a fair-usage policy: past the quota, compute is unavailable "for the rest of the day (and in extreme cases, the rest of the month)", with no reset time stated. Measured job run time of `gridwatch-stream` (96 runs a day, median ~210 s each): Nov 26 318 min, Nov 27 334 min, Nov 28 334 min, all fine; Nov 29 cut off at 248 min. So the limit is not a fixed daily amount; it likely counts usage over several days. LinkedIn identity verification raises Free Edition limits (account owner's choice).
+- **Decision (Nov 29):** the stream is paused until it is needed (`databricks bundle deploy -p <profile> --var stream_pause=PAUSED`). Pollers and volume-sync keep landing data, so nothing is lost. A recording needs only ~2–3 h of live runs (~12 runs, ~40 min of compute).
+- **Resume, step 1 (the day before recording): catch up once.** The live job recomputes only the last `gold_hours` (72) of Gold, so hours older than that from the pause would never reach Gold. Run once with a window back to Nov 28 00:00 UTC (EIA revises up to 48 h back), e.g. 168 h when resuming by Dec 5 00:00 UTC:
+  `databricks bundle deploy -p <profile> --var stream_pause=PAUSED --var gold_hours=168`, then `databricks bundle run gridwatch_stream -p <profile>` (one run; the first one also works through the Auto Loader backlog, so it takes longer than 3.5 min).
+- **Resume, step 2 (2–3 h before recording):** `databricks bundle deploy -p <profile>` (defaults: UNPAUSED, every 15 min, `gold_hours` 72). Avoid ad-hoc SQL-warehouse queries that day.
+- **Fallback:** if Databricks refuses runs on recording day, use the backup screen recording from the dry run; GCP keeps landing, and the stream catches up from its checkpoint later.
 
 ## Remaining work, by day
 

@@ -91,7 +91,7 @@ reconciled.
 
 ## Recording day (Dec 5) checklist
 
-1. **The day before:** check that Databricks runs (`databricks jobs list-runs --job-id <gridwatch-stream id> -p <profile>`). Free Edition stops new runs for the day once its usage limit is hit (it did on Nov 29, see `docs/plan.md`). Record early in the UTC day and avoid ad-hoc SQL-warehouse queries before the recording.
+1. **Databricks is paused** (since Nov 29) to save the Free Edition quota. The day before, run the one catch-up run; 2–3 h before recording, unpause. Both commands are in `docs/plan.md` ("Incident: Databricks Free Edition usage limit"). Avoid ad-hoc SQL-warehouse queries on recording day. During the demo, the GCP console, the Databricks Jobs page, the Q4 panel and the Data checks page (stream micro-batches) cost no Databricks compute except the job runs themselves.
 2. Sign in to gcloud if needed (`gcloud auth login`; the scripts stop early when it has expired). Then run `tools\gcp\status.ps1`: all schedulers ENABLED, 0 failed executions.
 3. Set the Snowflake task to every 15 minutes:
    ```
