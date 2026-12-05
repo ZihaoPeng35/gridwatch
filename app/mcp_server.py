@@ -105,7 +105,8 @@ def ba_profile(ba_code: str) -> dict:
 @_checked
 def live_alerts(hours: int = 48) -> dict:
     """The live alerts: hours in which a BA's or NYISO zone's forecast error exceeded its own
-    historical p90 norm for similar conditions (same month, local hour, temperature regime).
+    historical p90 norm for the same month and local hour (all weather: live hours carry no
+    temperature yet).
     Each hour has a SEVERITY: 'alert' at 1.5x the norm or more, else 'elevated'. Returns up to
     40 flagged hours (alerts first, newest first) and per-entity counts of all of them.
 

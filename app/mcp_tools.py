@@ -235,7 +235,10 @@ def live_alerts(hours: int = 48, db=None) -> dict:
     df = d.query("q4_alerts", hours=h)
     notes = [
         "Each row is a flagged hour: its abs % error exceeded that BA's or zone's p90 norm for the "
-        "same month, local hour and temperature regime. RATIO = error / norm.",
+        "same month and local hour. RATIO = error / norm.",
+        "Live hours carry no temperature yet (there is no live weather feed), so TEMP_ACTUAL_F "
+        "and the regime are empty and the norm is the all-weather one (REGIME_KEY 0) for that "
+        "month and hour; weather-matched norms apply to historical hours only.",
         f"SEVERITY: 'alert' when RATIO >= {queries.ALERT_RATIO}, else 'elevated' (above the norm "
         "but less clearly). Lead with the alerts.",
         "The window ends at the newest alert in the warehouse, not the wall clock (the live "

@@ -72,8 +72,9 @@ team chat before changing anything under `ingest/`, `lake/`, `streaming/`, `batc
 - **Q3 (NYC):** real-time prices run $6.64/MWh above day-ahead in miss hours and $0.61 below in
   normal hours. Cost proxy (|error MW| × |price gap|): about $10,800 per miss hour vs $1,500 per
   normal hour (7×). Miss hours are 10 % of zone-hours and carry 36 % of the cost proxy.
-- **Q4:** two tiers. Elevated: above the p90 norm for the same month, hour and temperature
-  regime. Alert: 1.5× the norm or more (`ALERT_RATIO` in `app/queries.py`).
+- **Q4:** two tiers. Elevated: above the p90 norm for the same month and local hour. Alert:
+  1.5× the norm or more (`ALERT_RATIO` in `app/queries.py`). Live hours have no temperature yet
+  (no live weather feed was built), so their norm covers all weather; say so if asked.
 - **Check:** every number in the deck has an "SQL behind this" query in the app or a file in
   `docs/evidence/`. All Q1–Q4 results were recomputed on Databricks Gold with independent Spark
   SQL: 66/66 match (`tools/check_numbers.py`). Re-run it after any SQL change.

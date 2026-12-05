@@ -613,8 +613,8 @@ def s_problem(deck: Deck, d: dict):
         ("Q2", "Why", "How much of a miss follows the weather forecast's own error?"),
         ("Q3", "Cost", "In New York, what does a miss cost, from the day-ahead vs real-time "
                        "price gap?"),
-        ("Q4", "Now", "Alert live when the error beats that operator's norm for similar "
-                      "weather."),
+        ("Q4", "Now", "Alert live when the error beats that operator's normal level for "
+                      "that month and hour."),
     ]  # fmt: skip
     for i, (q, head, body) in enumerate(qs):
         x, y = 6.55 + (i % 2) * 3.13, 1.55 + (i // 2) * 2.6
@@ -1338,7 +1338,8 @@ def s_q4(deck: Deck, d: dict):
          color=BLUE)  # fmt: skip
     text(s, rx + 0.2, 1.95, rw - 0.4, 1.8,
          [[("Elevated  ", {"bold": True, "color": AMBER}),
-           ("error above the p90 norm for the same month, hour and temperature regime.", {})],
+           ("error above the p90 norm for the same month and local hour (all weather: live "
+            "hours have no temperature yet).", {})],
           [("Alert  ", {"bold": True, "color": RED}),
            ("1.5× that norm or more.", {})],
           [(f"In the exported live window: {d['live_alert']} alerts and {d['live_elevated']} "

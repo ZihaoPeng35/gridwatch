@@ -283,7 +283,9 @@ METRICS: dict[str, str] = {
     "norm_p90": (
         "The BA's historical norm: p90 of abs_pct_error for the same BA x calendar month x local "
         "hour x temperature regime, non-outlier history only. Fewer than 20 hours in that cell -> "
-        "fall back to BA x month x regime. A 'miss hour' is an hour above its norm_p90."
+        "fall back to BA x month x regime. An hour without a temperature (every live hour, as "
+        "there is no live weather feed) uses the all-weather level (regime 0) for its month and "
+        "hour. A 'miss hour' is an hour above its norm_p90."
     ),
     "live_alert": (
         "An alert (FACT_LIVE_ALERT) fires when an hour's abs_pct_error > norm_p90 and the hour is "

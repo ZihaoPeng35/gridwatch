@@ -157,6 +157,11 @@ def show_table(df: pd.DataFrame) -> None:
         st.dataframe(df, use_container_width=True, hide_index=True)
 
 
+def drop_empty_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop columns with no value in any row (e.g. live hours have no temperature yet)."""
+    return df.loc[:, df.notna().any()]
+
+
 def as_pct(df: pd.DataFrame, cols: list[str], digits: int = 2) -> pd.DataFrame:
     """Fractions -> percent for display (column renamed with ' %')."""
     out = df.copy()
@@ -778,7 +783,9 @@ def _live_body(hours: int, entity_type: str | None) -> None:
         if a.empty:
             st.write("No alerts in the window (only elevated hours).")
         else:
-            show_table(as_pct(a[cols], ["ABS_PCT_ERROR", "NORM_P90"]))
+            # live hours carry no temperature (no live weather feed): hide the empty
+            # TEMP_ACTUAL_F / REGIME_KEY columns instead of a column of None
+            show_table(as_pct(drop_empty_columns(a[cols]), ["ABS_PCT_ERROR", "NORM_P90"]))
     else:
         st.write("No alerts in the window.")
 
@@ -830,8 +837,9 @@ def page_q4() -> None:
     st.title("Q4 Live panel")
     st.caption(
         "Real-time load vs the day-ahead forecast. An hour is **elevated** when its abs % error "
-        "exceeds that BA's or zone's p90 norm for the same month, local hour and temperature "
-        f"regime, and an **alert** at {queries.ALERT_RATIO}x the norm or more. "
+        "exceeds that BA's or zone's p90 norm for the same month and local hour, and an "
+        f"**alert** at {queries.ALERT_RATIO}x the norm or more. Live hours carry no temperature "
+        "yet (there is no live weather feed), so their norm covers all weather. "
         "Refreshes every 5 minutes while open (the stream lands new data every ~5 minutes)."
     )
     c1, c2 = st.columns(2)

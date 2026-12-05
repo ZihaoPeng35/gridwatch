@@ -16,7 +16,7 @@ reserve, see an unusual miss while the day is running, and know where a better f
 | Q1 Where & when: which BAs miss most, by season, hour and temperature regime, 2015–2026 | app page "Q1 Where & when", `app/sql/q1_*.sql` |
 | Q2 Why: how much of a miss follows the weather forecast's own error | "Q2 Why", `app/sql/q2_*.sql` |
 | Q3 Cost: in New York, the day-ahead vs real-time price gap and its cost in miss hours | "Q3 Cost", `app/sql/q3_*.sql` |
-| Q4 Now: a live panel that alerts when the error beats that BA's norm for similar weather | "Q4 Live panel", `app/sql/q4_*.sql` |
+| Q4 Now: a live panel that alerts when the error beats that BA's norm for the same month and hour (weather-matched live norms need a live weather feed, the next step) | "Q4 Live panel", `app/sql/q4_*.sql` |
 
 This is the final project of Team 5 "Jet2 Holiday" for ADSP 31011 Cloud-Native Data Engineering
 (UChicago, Autumn 2026).
