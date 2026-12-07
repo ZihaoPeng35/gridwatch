@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-11-26T20:27:40+00:00",
+  "generated_utc": "2026-12-06T00:46:53+00:00",
   "role": "GRIDWATCH_RO",
   "warehouse": "GRIDWATCH_WH",
   "queries": [
@@ -16,7 +16,7 @@
       },
       "rows": 50,
       "columns": 12,
-      "seconds": 0.94
+      "seconds": 0.12
     },
     {
       "query": "q1_heatmap",
@@ -29,7 +29,7 @@
       },
       "rows": 96,
       "columns": 7,
-      "seconds": 0.66
+      "seconds": 0.08
     },
     {
       "query": "q1_by_regime",
@@ -41,7 +41,7 @@
       },
       "rows": 26,
       "columns": 7,
-      "seconds": 0.94
+      "seconds": 0.12
     },
     {
       "query": "q1_rolling",
@@ -53,7 +53,7 @@
       },
       "rows": 4202,
       "columns": 5,
-      "seconds": 1.28
+      "seconds": 0.52
     },
     {
       "query": "q1_ny_zones",
@@ -64,7 +64,7 @@
       },
       "rows": 11,
       "columns": 10,
-      "seconds": 0.88
+      "seconds": 0.09
     },
     {
       "query": "q2_temp_bins",
@@ -77,7 +77,7 @@
       },
       "rows": 6,
       "columns": 9,
-      "seconds": 0.97
+      "seconds": 0.38
     },
     {
       "query": "q2_ba_regression",
@@ -90,7 +90,7 @@
       },
       "rows": 48,
       "columns": 12,
-      "seconds": 0.92
+      "seconds": 0.83
     },
     {
       "query": "q2_miss_hours",
@@ -103,7 +103,7 @@
       },
       "rows": 48,
       "columns": 11,
-      "seconds": 1.0
+      "seconds": 0.83
     },
     {
       "query": "q3_zone_cost",
@@ -114,7 +114,7 @@
       },
       "rows": 11,
       "columns": 14,
-      "seconds": 0.41
+      "seconds": 0.73
     },
     {
       "query": "q3_node_cost",
@@ -126,7 +126,7 @@
       },
       "rows": 25,
       "columns": 9,
-      "seconds": 1.89
+      "seconds": 1.38
     },
     {
       "query": "q4_live",
@@ -136,9 +136,9 @@
         "entity_type": null,
         "alert_ratio": 1.5
       },
-      "rows": 2541,
+      "rows": 3339,
       "columns": 17,
-      "seconds": 1.92
+      "seconds": 0.53
     },
     {
       "query": "q4_alerts",
@@ -147,9 +147,9 @@
         "hours": 48,
         "alert_ratio": 1.5
       },
-      "rows": 416,
+      "rows": 231,
       "columns": 14,
-      "seconds": 0.48
+      "seconds": 0.11
     },
     {
       "query": "overview_kpis",
@@ -159,7 +159,7 @@
       },
       "rows": 1,
       "columns": 11,
-      "seconds": 0.62
+      "seconds": 0.19
     },
     {
       "query": "overview_by_year",
@@ -167,7 +167,7 @@
       "params": {},
       "rows": 12,
       "columns": 6,
-      "seconds": 0.41
+      "seconds": 0.06
     },
     {
       "query": "list_bas",
@@ -175,7 +175,7 @@
       "params": {},
       "rows": 72,
       "columns": 11,
-      "seconds": 0.34
+      "seconds": 0.08
     },
     {
       "query": "ba_profile",
@@ -185,7 +185,7 @@
       },
       "rows": 5,
       "columns": 11,
-      "seconds": 0.38
+      "seconds": 0.47
     },
     {
       "query": "check_rows_per_year",
@@ -193,7 +193,7 @@
       "params": {},
       "rows": 24,
       "columns": 8,
-      "seconds": 0.88
+      "seconds": 0.11
     },
     {
       "query": "check_null_shares",
@@ -201,7 +201,7 @@
       "params": {},
       "rows": 11,
       "columns": 5,
-      "seconds": 0.3
+      "seconds": 0.09
     },
     {
       "query": "check_region_day_sum",
@@ -211,7 +211,7 @@
       },
       "rows": 91,
       "columns": 11,
-      "seconds": 0.39
+      "seconds": 0.22
     },
     {
       "query": "check_eia_vs_nyiso_day",
@@ -220,9 +220,9 @@
         "start_date": null,
         "end_date": null
       },
-      "rows": 10,
+      "rows": 13,
       "columns": 8,
-      "seconds": 0.45
+      "seconds": 0.08
     },
     {
       "query": "check_example_hour",
@@ -233,7 +233,7 @@
       },
       "rows": 1,
       "columns": 24,
-      "seconds": 0.55
+      "seconds": 0.27
     },
     {
       "query": "check_temp_sources",
@@ -241,7 +241,7 @@
       "params": {},
       "rows": 55,
       "columns": 10,
-      "seconds": 0.36
+      "seconds": 0.06
     },
     {
       "query": "check_key_uniqueness",
@@ -249,7 +249,7 @@
       "params": {},
       "rows": 11,
       "columns": 3,
-      "seconds": 0.95
+      "seconds": 0.09
     },
     {
       "query": "check_reconciliation",
@@ -257,7 +257,7 @@
       "params": {},
       "rows": 112,
       "columns": 8,
-      "seconds": 0.36
+      "seconds": 0.09
     },
     {
       "query": "check_stream_batches",
@@ -265,9 +265,17 @@
       "params": {
         "hours": 48
       },
-      "rows": 66,
+      "rows": 26,
       "columns": 9,
-      "seconds": 0.45
+      "seconds": 0.08
+    },
+    {
+      "query": "pipeline_status",
+      "title": "Pipeline status: the newest activity of each stage",
+      "params": {},
+      "rows": 4,
+      "columns": 7,
+      "seconds": 0.19
     }
   ]
 }

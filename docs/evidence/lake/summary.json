@@ -1,40 +1,40 @@
 {
- "exported_at_utc": "2026-11-26T20:27:53+00:00",
+ "exported_at_utc": "2026-12-06T00:36:36+00:00",
  "layer_counts": [
   {
    "layer": "bronze",
    "table_name": "nyiso_normalized",
-   "row_count": "9579119"
+   "row_count": "19850023"
   },
   {
    "layer": "bronze",
    "table_name": "eia_normalized",
-   "row_count": "1353974"
+   "row_count": "2614501"
   },
   {
    "layer": "silver",
    "table_name": "eia_ba_hour",
-   "row_count": "6352148"
+   "row_count": "6368034"
   },
   {
    "layer": "silver",
    "table_name": "nyiso_load_5min",
-   "row_count": "13268156"
+   "row_count": "13297636"
   },
   {
    "layer": "silver",
    "table_name": "nyiso_load_forecast_hour",
-   "row_count": "7200360"
+   "row_count": "7215912"
   },
   {
    "layer": "silver",
    "table_name": "nyiso_lbmp_5min",
-   "row_count": "243952558"
+   "row_count": "243992878"
   },
   {
    "layer": "silver",
    "table_name": "nyiso_dam_lbmp_hour",
-   "row_count": "1500495"
+   "row_count": "1503735"
   },
   {
    "layer": "silver",
@@ -44,12 +44,12 @@
   {
    "layer": "gold",
    "table_name": "ba_hour",
-   "row_count": "6348644"
+   "row_count": "6361228"
   },
   {
    "layer": "gold",
    "table_name": "nyiso_zone_hour",
-   "row_count": "1186464"
+   "row_count": "1189104"
   },
   {
    "layer": "gold",
@@ -69,82 +69,82 @@
   {
    "layer": "gold",
    "table_name": "live_alerts",
-   "row_count": "593"
+   "row_count": "1472"
   }
  ],
  "stream_runs": [
   {
    "stream": "eia_region_data",
-   "batches": "11",
-   "rows_in": "1353974",
-   "inserted": "16628",
-   "updated": "5925",
+   "batches": "70",
+   "rows_in": "2614501",
+   "inserted": "32514",
+   "updated": "17739",
    "first_batch_utc": "2026-11-25T19:49:03.625Z",
-   "last_batch_utc": "2026-11-26T08:41:53.893Z",
-   "lag_p50_min": "101.7",
-   "lag_p90_min": "101.9"
+   "last_batch_utc": "2026-12-06T00:27:00.297Z",
+   "lag_p50_min": "86.9",
+   "lag_p90_min": "101.7"
   },
   {
    "stream": "nyiso_damlbmp_zone",
-   "batches": "2",
-   "rows_in": "3960",
-   "inserted": "3960",
+   "batches": "6",
+   "rows_in": "7200",
+   "inserted": "7200",
    "updated": "0",
    "first_batch_utc": "2026-11-25T19:48:39.466Z",
-   "last_batch_utc": "2026-11-26T14:41:45.730Z",
+   "last_batch_utc": "2026-12-05T17:11:06.360Z",
    "lag_p50_min": "-1931.4",
    "lag_p90_min": "-1931.4"
   },
   {
    "stream": "nyiso_isolf",
-   "batches": "2",
-   "rows_in": "19008",
-   "inserted": "19008",
+   "batches": "6",
+   "rows_in": "34560",
+   "inserted": "34560",
    "updated": "0",
    "first_batch_utc": "2026-11-25T19:48:51.539Z",
-   "last_batch_utc": "2026-11-26T12:11:34.470Z",
+   "last_batch_utc": "2026-12-05T17:11:23.602Z",
    "lag_p50_min": "-9131.2",
    "lag_p90_min": "-9131.2"
   },
   {
    "stream": "nyiso_pal",
-   "batches": "104",
-   "rows_in": "3951882",
-   "inserted": "30734",
+   "batches": "433",
+   "rows_in": "8198564",
+   "inserted": "60214",
    "updated": "0",
    "first_batch_utc": "2026-11-25T19:46:22.142Z",
-   "last_batch_utc": "2026-11-26T20:25:58.092Z",
+   "last_batch_utc": "2026-12-06T00:26:06.591Z",
    "lag_p50_min": "20.9",
-   "lag_p90_min": "21.1"
+   "lag_p90_min": "21.2"
   },
   {
    "stream": "nyiso_realtime_zone",
-   "batches": "102",
-   "rows_in": "5604269",
-   "inserted": "42120",
-   "updated": "14191",
+   "batches": "412",
+   "rows_in": "11609699",
+   "inserted": "82440",
+   "updated": "57341",
    "first_batch_utc": "2026-11-25T19:47:23.734Z",
-   "last_batch_utc": "2026-11-26T20:26:28.493Z",
-   "lag_p50_min": "6.3",
+   "last_batch_utc": "2026-12-06T00:26:32.280Z",
+   "lag_p50_min": "6.4",
    "lag_p90_min": "6.6"
   }
  ],
  "revisions": [
   {
    "t": "eia_ba_hour",
-   "keys": "6750",
-   "revised_keys": "3849",
-   "max_revisions": "8"
+   "keys": "22638",
+   "revised_keys": "9442",
+   "max_revisions": "22"
   },
   {
    "t": "nyiso_lbmp_5min",
-   "keys": "2199935",
-   "revised_keys": "1755",
+   "keys": "2240255",
+   "revised_keys": "6795",
    "max_revisions": "10"
   },
   {
    "t": "nyiso_load_5min",
-   "keys": "30734",
+   "keys": "60214",
    "revised_keys": "0",
    "max_revisions": "0"
   }
@@ -152,57 +152,57 @@
  "bronze_sightings": [
   {
    "dataset": "damlbmp_zone",
-   "sightings": "3960",
-   "distinct_keys": "3960",
+   "sightings": "7200",
+   "distinct_keys": "7200",
    "sightings_per_key": "1.0",
-   "file_versions": "11"
+   "file_versions": "20"
   },
   {
    "dataset": "isolf",
-   "sightings": "19008",
-   "distinct_keys": "4608",
-   "sightings_per_key": "4.1",
-   "file_versions": "11"
+   "sightings": "34560",
+   "distinct_keys": "7200",
+   "sightings_per_key": "4.8",
+   "file_versions": "20"
   },
   {
    "dataset": "pal",
-   "sightings": "3951882",
-   "distinct_keys": "30734",
-   "sightings_per_key": "128.6",
-   "file_versions": "2494"
+   "sightings": "8198564",
+   "distinct_keys": "60214",
+   "sightings_per_key": "136.2",
+   "file_versions": "5091"
   },
   {
    "dataset": "realtime_zone",
-   "sightings": "5604269",
-   "distinct_keys": "42120",
-   "sightings_per_key": "133.1",
-   "file_versions": "2446"
+   "sightings": "11609699",
+   "distinct_keys": "82440",
+   "sightings_per_key": "140.8",
+   "file_versions": "4992"
   }
  ],
  "lookahead_price_revisions": [
   {
-   "was_lookahead": "false",
-   "intervals": "28155",
-   "price_changed": "60",
-   "mean_abs_change_usd": "0.0"
+   "was_lookahead": "true",
+   "intervals": "28125",
+   "price_changed": "25891",
+   "mean_abs_change_usd": "10.78"
   },
   {
-   "was_lookahead": "true",
-   "intervals": "13965",
-   "price_changed": "12737",
-   "mean_abs_change_usd": "9.64"
+   "was_lookahead": "false",
+   "intervals": "54315",
+   "price_changed": "246",
+   "mean_abs_change_usd": "0.05"
   }
  ],
  "cross_source": [
   {
-   "hours": "98504",
-   "hours_no_eia_demand": "15",
+   "hours": "98737",
+   "hours_no_eia_demand": "16",
    "mean_abs_diff_mw": "66.8",
    "mean_abs_diff_pct": "0.384",
    "median_abs_diff_pct": "0.319",
    "p99_abs_diff_pct": "1.224",
    "first_hour_utc": "2015-07-01T04:00:00.000Z",
-   "last_hour_utc": "2026-11-26T06:00:00.000Z"
+   "last_hour_utc": "2026-12-05T23:00:00.000Z"
   }
  ]
 }

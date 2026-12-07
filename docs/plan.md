@@ -7,6 +7,11 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 ## Decisions
 
 - **Streams:** they stay on until the recording is done.
+- **Always on (Dec 5):** the professor wants the pipeline to keep running and does not require
+  Databricks, whose Free Edition quota cannot run the live stream all the time. Plan: record the
+  Databricks version on Dec 5 as the fallback, then move the live stream to a Spark job on Cloud
+  Run (`docs/design/live-stream-on-gcp.md`). **Dropped Dec 7:** no time left for the move, so we
+  submit the Databricks version and finish the presentation recording as planned.
 - **Data scope** (Nov 25) is sized to show the project well, not to process everything:
 
   | Data | Scope | Size |
@@ -65,9 +70,10 @@ teardown, and submission by Dec 10 (Dec 11 is buffer). All dates are U.S. Centra
 | Sat 11/28 | Done early (Nov 26). Q4 alerts: two tiers. Teardown dry run: `-Delete -DryRun` lists 22 resources, which matches a full project inventory once the two buckets Cloud Build created on its own (sources, logs) were added. Cloud SQL is already stopped. Pausing now also suspends Snowflake. GCP stream evidence exported to `docs/evidence/final/`. |
 | Sun 11/29 | Done: the whole hand-off list (deck and scripts, findings, Streamlit polish deployed, EDA and data-model slides, architecture diagram, data dictionary) and the submission packaging script. EIA gap filled. |
 | Mon 11/30 | Each member rehearses their script and checks their slides' numbers (`docs/handoff.md`). |
-| Tue 12/1 | Edgar: Databricks catch-up run, stream on, record the two demo videos, `tools\freeze_deck.ps1` (all evidence, reconciliation, numbers check, the frozen deck), then pause everything. |
-| Wed 12/2 – Fri 12/4 | Each member records their own part from the frozen deck (split recording, `docs/handoff.md`). No cloud service is needed. |
-| Sat 12/5 | Join the four parts into one MP4, package the zip, submit. Dec 6–11 is buffer. |
+| Tue 12/1 – Fri 12/4 | Planned freeze and recording slipped to Dec 5. |
+| Sat 12/5 | Done: Databricks catch-up run (17:06 UTC), stream on every 15 min (17:13 UTC), Q4 wording fix deployed. Edgar: record the two demo videos (Databricks version, kept as the fallback), retake the Q4 screenshot, `tools\freeze_deck.ps1`, then the interim cadence (Databricks and Snowflake loads hourly); no teardown. |
+| Mon 12/7 | Done: both demo videos recorded (Dec 5); evidence frozen as of Dec 5 (reconciliation 210/215, numbers 64/66, gaps explained on the proof slide); deck A built. The Cloud Run move is dropped. |
+| Mon 12/7 – Thu 12/10 | Each member records their part from deck A. Join the parts, package the zip, submit by Fri Dec 11. |
 
 ## Hand-off (the last ~20 %)
 

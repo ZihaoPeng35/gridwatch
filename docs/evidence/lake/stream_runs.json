@@ -1,57 +1,57 @@
 [
  {
   "stream": "eia_region_data",
-  "batches": "11",
-  "rows_in": "1353974",
-  "inserted": "16628",
-  "updated": "5925",
+  "batches": "70",
+  "rows_in": "2614501",
+  "inserted": "32514",
+  "updated": "17739",
   "first_batch_utc": "2026-11-25T19:49:03.625Z",
-  "last_batch_utc": "2026-11-26T08:41:53.893Z",
-  "lag_p50_min": "101.7",
-  "lag_p90_min": "101.9"
+  "last_batch_utc": "2026-12-06T00:27:00.297Z",
+  "lag_p50_min": "86.9",
+  "lag_p90_min": "101.7"
  },
  {
   "stream": "nyiso_damlbmp_zone",
-  "batches": "2",
-  "rows_in": "3960",
-  "inserted": "3960",
+  "batches": "6",
+  "rows_in": "7200",
+  "inserted": "7200",
   "updated": "0",
   "first_batch_utc": "2026-11-25T19:48:39.466Z",
-  "last_batch_utc": "2026-11-26T14:41:45.730Z",
+  "last_batch_utc": "2026-12-05T17:11:06.360Z",
   "lag_p50_min": "-1931.4",
   "lag_p90_min": "-1931.4"
  },
  {
   "stream": "nyiso_isolf",
-  "batches": "2",
-  "rows_in": "19008",
-  "inserted": "19008",
+  "batches": "6",
+  "rows_in": "34560",
+  "inserted": "34560",
   "updated": "0",
   "first_batch_utc": "2026-11-25T19:48:51.539Z",
-  "last_batch_utc": "2026-11-26T12:11:34.470Z",
+  "last_batch_utc": "2026-12-05T17:11:23.602Z",
   "lag_p50_min": "-9131.2",
   "lag_p90_min": "-9131.2"
  },
  {
   "stream": "nyiso_pal",
-  "batches": "104",
-  "rows_in": "3951882",
-  "inserted": "30734",
+  "batches": "433",
+  "rows_in": "8198564",
+  "inserted": "60214",
   "updated": "0",
   "first_batch_utc": "2026-11-25T19:46:22.142Z",
-  "last_batch_utc": "2026-11-26T20:25:58.092Z",
+  "last_batch_utc": "2026-12-06T00:26:06.591Z",
   "lag_p50_min": "20.9",
-  "lag_p90_min": "21.1"
+  "lag_p90_min": "21.2"
  },
  {
   "stream": "nyiso_realtime_zone",
-  "batches": "102",
-  "rows_in": "5604269",
-  "inserted": "42120",
-  "updated": "14191",
+  "batches": "412",
+  "rows_in": "11609699",
+  "inserted": "82440",
+  "updated": "57341",
   "first_batch_utc": "2026-11-25T19:47:23.734Z",
-  "last_batch_utc": "2026-11-26T20:26:28.493Z",
-  "lag_p50_min": "6.3",
+  "last_batch_utc": "2026-12-06T00:26:32.280Z",
+  "lag_p50_min": "6.4",
   "lag_p90_min": "6.6"
  }
 ]

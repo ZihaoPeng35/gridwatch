@@ -1,12 +1,12 @@
 [
  {
-  "hours": "98504",
-  "hours_no_eia_demand": "15",
+  "hours": "98737",
+  "hours_no_eia_demand": "16",
   "mean_abs_diff_mw": "66.8",
   "mean_abs_diff_pct": "0.384",
   "median_abs_diff_pct": "0.319",
   "p99_abs_diff_pct": "1.224",
   "first_hour_utc": "2015-07-01T04:00:00.000Z",
-  "last_hour_utc": "2026-11-26T06:00:00.000Z"
+  "last_hour_utc": "2026-12-05T23:00:00.000Z"
  }
 ]

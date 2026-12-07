@@ -1,0 +1,5 @@
+STAGE_KEY,STAGE,TOOL,LAST_UTC,ACTIVITY,ACTIVITY_LABEL,LAG_SECONDS
+1,Sources to landing,"Cloud Run pollers, Cloud Storage, Pub/Sub",2026-12-06 00:20:00,3,feeds that delivered data in the last hour,
+2,Processing,Databricks Structured Streaming,2026-12-06 00:27:00.297729,75317,rows processed in the last hour,5219.7
+3,Warehouse load,Snowflake MERGE task,2026-12-06 00:44:30.465000,21065,rows merged in the last hour,
+4,Serving,Streamlit and Claude (MCP),2026-12-06 00:00:00,143,flagged hours on the live panel (24 h),

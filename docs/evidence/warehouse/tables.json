@@ -24,24 +24,24 @@
     "rows": 7
   },
   "DW.FACT_BA_HOUR": {
-    "rows": 6348644,
-    "last_loaded_at": "2026-11-26 20:25:23.652000"
+    "rows": 6361228,
+    "last_loaded_at": "2026-12-06 00:43:46.382000"
   },
   "DW.FACT_NYISO_ZONE_HOUR": {
-    "rows": 1186452,
-    "last_loaded_at": "2026-11-26 20:25:31.790000"
+    "rows": 1189104,
+    "last_loaded_at": "2026-12-06 00:43:55.836000"
   },
   "DW.FACT_NODE_PRICE_HOUR": {
     "rows": 18447340,
-    "last_loaded_at": "2026-11-26 20:25:42.175000"
+    "last_loaded_at": "2026-11-28 20:25:43.250000"
   },
   "DW.FACT_LIVE_ALERT": {
-    "rows": 589,
-    "last_loaded_at": "2026-11-26 20:26:00.855000"
+    "rows": 1473,
+    "last_loaded_at": "2026-12-06 00:44:20.381000"
   },
   "DW.FACT_STREAM_BATCH": {
-    "rows": 219,
-    "last_loaded_at": "2026-11-26 20:26:08.491000"
+    "rows": 927,
+    "last_loaded_at": "2026-12-06 00:44:29.497000"
   },
   "DW.BA_ERROR_NORM": {
     "rows": 76884
@@ -50,7 +50,7 @@
     "rows": 55
   },
   "OPS.LOAD_LOG": {
-    "rows": 886
+    "rows": 2770
   },
   "OPS.RECONCILIATION": {
     "rows": 1061

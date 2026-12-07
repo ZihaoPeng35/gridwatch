@@ -2,37 +2,37 @@
  {
   "layer": "bronze",
   "table_name": "nyiso_normalized",
-  "row_count": "9579119"
+  "row_count": "19850023"
  },
  {
   "layer": "bronze",
   "table_name": "eia_normalized",
-  "row_count": "1353974"
+  "row_count": "2614501"
  },
  {
   "layer": "silver",
   "table_name": "eia_ba_hour",
-  "row_count": "6352148"
+  "row_count": "6368034"
  },
  {
   "layer": "silver",
   "table_name": "nyiso_load_5min",
-  "row_count": "13268156"
+  "row_count": "13297636"
  },
  {
   "layer": "silver",
   "table_name": "nyiso_load_forecast_hour",
-  "row_count": "7200360"
+  "row_count": "7215912"
  },
  {
   "layer": "silver",
   "table_name": "nyiso_lbmp_5min",
-  "row_count": "243952558"
+  "row_count": "243992878"
  },
  {
   "layer": "silver",
   "table_name": "nyiso_dam_lbmp_hour",
-  "row_count": "1500495"
+  "row_count": "1503735"
  },
  {
   "layer": "silver",
@@ -42,12 +42,12 @@
  {
   "layer": "gold",
   "table_name": "ba_hour",
-  "row_count": "6348644"
+  "row_count": "6361228"
  },
  {
   "layer": "gold",
   "table_name": "nyiso_zone_hour",
-  "row_count": "1186464"
+  "row_count": "1189104"
  },
  {
   "layer": "gold",
@@ -67,6 +67,6 @@
  {
   "layer": "gold",
   "table_name": "live_alerts",
-  "row_count": "593"
+  "row_count": "1472"
  }
 ]

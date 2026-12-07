@@ -1,72 +1,68 @@
 {
-  "executions": 1079,
-  "executions_succeeded": 1079,
+  "executions": 1054,
+  "executions_succeeded": 1054,
   "executions_failed": 0,
-  "first_execution_utc": "2026-11-23T03:00:41.868891Z",
-  "last_execution_utc": "2026-11-26T20:50:28.227123Z",
-  "execution_seconds_median": 67.4,
-  "poll_results": 15636,
+  "first_execution_utc": "2026-12-02T08:45:19.396572Z",
+  "last_execution_utc": "2026-12-06T00:30:30.482708Z",
+  "execution_seconds_median": 61.7,
+  "poll_results": 20000,
   "status_counts": {
-    "landed": 4972,
-    "not_modified": 8788,
-    "unchanged": 45,
-    "not_published": 1828,
-    "error": 3
+    "not_modified": 11359,
+    "landed": 6346,
+    "not_published": 2236,
+    "unchanged": 59
   },
   "status_by_dataset": {
+    "isolf": {
+      "not_modified": 5654,
+      "not_published": 936,
+      "landed": 11,
+      "unchanged": 23
+    },
     "pal": {
-      "landed": 2499,
-      "unchanged": 27,
-      "not_published": 27,
-      "not_modified": 88,
-      "error": 1
+      "landed": 3193,
+      "not_published": 33,
+      "not_modified": 118,
+      "unchanged": 33
     },
     "realtime_zone": {
-      "landed": 2451,
-      "not_modified": 188,
-      "not_published": 1,
-      "error": 1,
-      "unchanged": 1
+      "landed": 3131,
+      "not_modified": 241,
+      "unchanged": 3,
+      "not_published": 2
     },
     "damlbmp_zone": {
-      "landed": 11,
-      "not_modified": 4129,
-      "not_published": 1035,
-      "error": 1
-    },
-    "isolf": {
-      "landed": 11,
-      "not_modified": 4383,
-      "not_published": 765,
-      "unchanged": 17
+      "not_modified": 5346,
+      "not_published": 1265,
+      "landed": 11
     }
   },
-  "events_published": 4972,
-  "pal_versions_landed": 2499,
-  "pal_lag_seconds_median": 981.6,
+  "events_published": 6346,
+  "pal_versions_landed": 3193,
+  "pal_lag_seconds_median": 980.2,
   "pal_lag_seconds_max": 1895.2,
-  "gcs_raw_objects": 8273,
-  "gcs_normalized_objects": 5171,
-  "gcs_bytes_total": 7030629893,
-  "eia_executions": 214,
-  "eia_executions_succeeded": 197,
-  "eia_runs_ok": 197,
+  "gcs_raw_objects": 13610,
+  "gcs_normalized_objects": 10508,
+  "gcs_bytes_total": 7274303895,
+  "eia_executions": 434,
+  "eia_executions_succeeded": 379,
+  "eia_runs_ok": 379,
   "eia_status_counts": {
-    "error": 10,
-    "landed": 197
+    "landed": 379,
+    "error": 89
   },
   "eia_respondents_max": 67,
-  "eia_records_last": 6400,
+  "eia_records_last": 6773,
   "eia_pages_last": 2,
-  "eia_lag_seconds_median": 4886.1,
-  "eia_events_published": 197,
-  "volume_sync_runs": 301,
+  "eia_lag_seconds_median": 4874.6,
+  "eia_events_published": 379,
+  "volume_sync_runs": 2938,
   "volume_sync_runs_with_errors": 0,
-  "volume_sync_events_pulled": 598,
-  "volume_sync_events_acked": 598,
-  "volume_sync_copied_to_volume": 25456,
-  "volume_sync_copied_to_gcs": 2850,
-  "volume_sync_bytes_copied": 5682624914,
+  "volume_sync_events_pulled": 5933,
+  "volume_sync_events_acked": 5933,
+  "volume_sync_copied_to_volume": 30791,
+  "volume_sync_copied_to_gcs": 10336,
+  "volume_sync_bytes_copied": 5936156669,
   "backfill_task_summaries": 17,
   "backfill_by_kind": {
     "weather": 3,
@@ -319,5 +315,5 @@
       "units": 23
     }
   ],
-  "events_published_total": 5169
+  "events_published_total": 6725
 }

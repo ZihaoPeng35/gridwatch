@@ -1,72 +1,72 @@
 BA_CODE,BA_NAME,REGION_CODE,TIME_ZONE,PUBLISHES_FORECAST,IS_RETIRED,N_HOURS,N_FORECAST_HOURS,FIRST_HOUR_UTC,LAST_HOUR_UTC,DQ_SUSPECT
 AEC,PowerSouth Energy Cooperative,SE,America/Chicago,True,True,54096,53711,2015-07-01 05:00:00,2021-09-01 04:00:00,False
-AECI,"Associated Electric Cooperative, Inc.",MIDW,America/Chicago,True,False,99986,99985,2015-07-01 05:00:00,2026-11-26 06:00:00,False
-AVA,Avista Corporation,NW,America/Los_Angeles,True,False,99985,99529,2015-07-01 07:00:00,2026-11-26 07:00:00,False
+AECI,"Associated Electric Cooperative, Inc.",MIDW,America/Chicago,True,False,100225,100225,2015-07-01 05:00:00,2026-12-06 05:00:00,False
+AVA,Avista Corporation,NW,America/Los_Angeles,True,False,100225,99769,2015-07-01 07:00:00,2026-12-06 07:00:00,False
 AVRN,"Avangrid Renewables, LLC",NW,America/Los_Angeles,False,False,72937,0,2018-07-31 07:00:00,2026-11-25 07:00:00,False
-AZPS,Arizona Public Service Company,SW,America/Phoenix,True,False,99984,99912,2015-07-01 07:00:00,2026-11-26 06:00:00,False
-BANC,Balancing Authority of Northern California,CAL,America/Los_Angeles,True,False,99985,99235,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-BHBA,Black Hills Energy,NW,America/Denver,True,False,5737,4249,2026-04-01 06:00:00,2026-11-26 06:00:00,False
-BPAT,Bonneville Power Administration,NW,America/Los_Angeles,True,False,99985,99985,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-CHPD,Public Utility District No. 1 of Chelan County,NW,America/Los_Angeles,True,False,99985,99873,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-CISO,California Independent System Operator,CAL,America/Los_Angeles,True,False,99985,99768,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-CPLE,Duke Energy Progress East,CAR,America/New_York,True,False,99987,99644,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-CPLW,Duke Energy Progress West,CAR,America/New_York,True,False,99987,99714,2015-07-01 04:00:00,2026-11-26 06:00:00,False
+AZPS,Arizona Public Service Company,SW,America/Phoenix,True,False,100224,100128,2015-07-01 07:00:00,2026-12-06 06:00:00,False
+BANC,Balancing Authority of Northern California,CAL,America/Los_Angeles,True,False,100225,99475,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+BHBA,Black Hills Energy,NW,America/Denver,True,False,5977,4489,2026-04-01 06:00:00,2026-12-06 06:00:00,False
+BPAT,Bonneville Power Administration,NW,America/Los_Angeles,True,False,100225,100225,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+CHPD,Public Utility District No. 1 of Chelan County,NW,America/Los_Angeles,True,False,100225,100113,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+CISO,California Independent System Operator,CAL,America/Los_Angeles,True,False,100225,100008,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+CPLE,Duke Energy Progress East,CAR,America/New_York,True,False,100225,99884,2015-07-01 04:00:00,2026-12-06 04:00:00,False
+CPLW,Duke Energy Progress West,CAR,America/New_York,True,False,100225,99954,2015-07-01 04:00:00,2026-12-06 04:00:00,False
 DEAA,"Arlington Valley, LLC",SW,America/Phoenix,False,False,99960,0,2015-07-01 07:00:00,2026-11-25 06:00:00,False
-DOPD,PUD No. 1 of Douglas County,NW,America/Los_Angeles,True,False,99985,98677,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-DUK,Duke Energy Carolinas,CAR,America/New_York,True,False,99987,99883,2015-07-01 04:00:00,2026-11-26 06:00:00,False
+DOPD,PUD No. 1 of Douglas County,NW,America/Los_Angeles,True,False,100225,98917,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+DUK,Duke Energy Carolinas,CAR,America/New_York,True,False,100225,100123,2015-07-01 04:00:00,2026-12-06 04:00:00,False
 EEI,"Electric Energy, Inc.",MIDW,America/Chicago,False,True,40897,0,2015-07-01 05:00:00,2020-02-29 05:00:00,False
-EPE,El Paso Electric Company,SW,America/Phoenix,True,False,99984,99936,2015-07-01 07:00:00,2026-11-26 06:00:00,False
-ERCO,"Electric Reliability Council of Texas, Inc.",TEX,America/Chicago,True,False,99986,99841,2015-07-01 05:00:00,2026-11-26 06:00:00,False
-FMPP,Florida Municipal Power Pool,FLA,America/New_York,True,False,100009,99232,2015-07-01 04:00:00,2026-11-27 04:00:00,True
-FPC,"Duke Energy Florida, Inc.",FLA,America/New_York,True,False,99987,99809,2015-07-01 04:00:00,2026-11-26 06:00:00,True
-FPL,Florida Power & Light Co.,FLA,America/New_York,True,False,99987,99703,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-GCPD,"Public Utility District No. 2 of Grant County, Washington",NW,America/Los_Angeles,True,False,99985,99945,2015-07-01 07:00:00,2026-11-26 07:00:00,False
+EPE,El Paso Electric Company,SW,America/Phoenix,True,False,100224,100176,2015-07-01 07:00:00,2026-12-06 06:00:00,False
+ERCO,"Electric Reliability Council of Texas, Inc.",TEX,America/Chicago,True,False,100225,100081,2015-07-01 05:00:00,2026-12-06 05:00:00,False
+FMPP,Florida Municipal Power Pool,FLA,America/New_York,True,False,100225,99448,2015-07-01 04:00:00,2026-12-06 04:00:00,True
+FPC,"Duke Energy Florida, Inc.",FLA,America/New_York,True,False,100225,100049,2015-07-01 04:00:00,2026-12-06 04:00:00,True
+FPL,Florida Power & Light Co.,FLA,America/New_York,True,False,100225,99943,2015-07-01 04:00:00,2026-12-06 04:00:00,False
+GCPD,"Public Utility District No. 2 of Grant County, Washington",NW,America/Los_Angeles,True,False,100225,100185,2015-07-01 07:00:00,2026-12-06 07:00:00,False
 GLHB,GridLiance,MIDW,America/Chicago,False,True,21959,0,2020-02-29 06:00:00,2022-09-01 04:00:00,False
 GRID,"Gridforce Energy Management, LLC",NW,America/Los_Angeles,False,False,99961,0,2015-07-01 07:00:00,2026-11-25 07:00:00,False
 GRIF,"Griffith Energy, LLC",SW,America/Phoenix,False,True,73080,0,2015-07-01 07:00:00,2023-11-01 06:00:00,False
 GRMA,"Gila River Power, LLC",SW,America/Phoenix,False,True,24888,0,2015-07-01 07:00:00,2018-05-03 06:00:00,False
-GVL,Gainesville Regional Utilities,FLA,America/New_York,True,False,100009,96452,2015-07-01 04:00:00,2026-11-27 04:00:00,True
+GVL,Gainesville Regional Utilities,FLA,America/New_York,True,False,100225,96668,2015-07-01 04:00:00,2026-12-06 04:00:00,True
 GWA,"NaturEner Power Watch, LLC",NW,America/Denver,False,False,99961,0,2015-07-01 06:00:00,2026-11-25 06:00:00,False
 HGMA,"New Harquahala Generating Company, LLC",SW,America/Phoenix,False,True,86952,0,2015-07-01 07:00:00,2025-06-01 06:00:00,False
-HST,City of Homestead,FLA,America/New_York,True,False,99987,96127,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-IID,Imperial Irrigation District,CAL,America/Los_Angeles,True,False,99985,99553,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-IPCO,Idaho Power Company,NW,America/Los_Angeles,True,False,99985,99936,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-ISNE,ISO New England,NE,America/New_York,True,False,99987,99985,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-JEA,JEA,FLA,America/New_York,True,False,99987,87836,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-LDWP,Los Angeles Department of Water and Power,CAL,America/Los_Angeles,True,False,99985,99237,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-LGEE,Louisville Gas and Electric Company and Kentucky Utilities Company,MIDW,America/New_York,True,False,99986,99868,2015-07-01 05:00:00,2026-11-26 06:00:00,False
-MISO,"Midcontinent Independent System Operator, Inc.",MIDW,America/New_York,True,False,99986,99888,2015-07-01 05:00:00,2026-11-26 06:00:00,False
-NEVP,Nevada Power Company,NW,America/Los_Angeles,True,False,99985,99611,2015-07-01 07:00:00,2026-11-26 07:00:00,False
+HST,City of Homestead,FLA,America/New_York,True,False,100219,96343,2015-07-01 04:00:00,2026-12-05 22:00:00,False
+IID,Imperial Irrigation District,CAL,America/Los_Angeles,True,False,100225,99793,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+IPCO,Idaho Power Company,NW,America/Los_Angeles,True,False,100225,100176,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+ISNE,ISO New England,NE,America/New_York,True,False,100225,100225,2015-07-01 04:00:00,2026-12-06 04:00:00,False
+JEA,JEA,FLA,America/New_York,True,False,100225,88076,2015-07-01 04:00:00,2026-12-06 04:00:00,False
+LDWP,Los Angeles Department of Water and Power,CAL,America/Los_Angeles,True,False,100225,99477,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+LGEE,Louisville Gas and Electric Company and Kentucky Utilities Company,MIDW,America/New_York,True,False,100224,100108,2015-07-01 05:00:00,2026-12-06 04:00:00,False
+MISO,"Midcontinent Independent System Operator, Inc.",MIDW,America/New_York,True,False,100224,100128,2015-07-01 05:00:00,2026-12-06 04:00:00,False
+NEVP,Nevada Power Company,NW,America/Los_Angeles,True,False,100225,99851,2015-07-01 07:00:00,2026-12-06 07:00:00,False
 NSB,Utilities Commission of New Smyrna Beach,FLA,America/New_York,True,True,39649,36742,2015-07-01 04:00:00,2020-01-08 04:00:00,False
-NWMT,NorthWestern Corporation,NW,America/Denver,True,False,99985,99470,2015-07-01 06:00:00,2026-11-26 06:00:00,False
-NYIS,New York Independent System Operator,NY,America/New_York,True,False,99987,99985,2015-07-01 04:00:00,2026-11-26 06:00:00,False
+NWMT,NorthWestern Corporation,NW,America/Denver,True,False,100225,99710,2015-07-01 06:00:00,2026-12-06 06:00:00,False
+NYIS,New York Independent System Operator,NY,America/New_York,True,False,100225,100225,2015-07-01 04:00:00,2026-12-06 04:00:00,False
 OVEC,Ohio Valley Electric Corporation,MIDA,America/New_York,True,True,29977,23289,2015-07-01 04:00:00,2018-12-01 04:00:00,False
-PACE,PacifiCorp East,NW,America/Denver,True,False,99985,99673,2015-07-01 06:00:00,2026-11-26 06:00:00,False
-PACW,PacifiCorp West,NW,America/Los_Angeles,True,False,99985,99793,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-PGE,Portland General Electric Company,NW,America/Los_Angeles,True,False,99985,98161,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-PJM,"PJM Interconnection, LLC",MIDA,America/New_York,True,False,99987,99601,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-PNM,Public Service Company of New Mexico,SW,America/Phoenix,True,False,99984,99960,2015-07-01 07:00:00,2026-11-26 06:00:00,False
-PSCO,Public Service Company of Colorado,NW,America/Denver,True,False,99985,99001,2015-07-01 06:00:00,2026-11-26 06:00:00,True
-PSEI,"Puget Sound Energy, Inc.",NW,America/Los_Angeles,True,False,99985,99985,2015-07-01 07:00:00,2026-11-26 07:00:00,True
-SC,South Carolina Public Service Authority,CAR,America/New_York,True,False,99987,96447,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-SCEG,"Dominion Energy South Carolina, Inc.",CAR,America/New_York,True,False,99987,98945,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-SCL,Seattle City Light,NW,America/Los_Angeles,True,False,99985,99599,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-SEC,Seminole Electric Cooperative,FLA,America/New_York,True,False,100009,99514,2015-07-01 04:00:00,2026-11-27 04:00:00,True
+PACE,PacifiCorp East,NW,America/Denver,True,False,100225,99913,2015-07-01 06:00:00,2026-12-06 06:00:00,False
+PACW,PacifiCorp West,NW,America/Los_Angeles,True,False,100225,100033,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+PGE,Portland General Electric Company,NW,America/Los_Angeles,True,False,100225,98401,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+PJM,"PJM Interconnection, LLC",MIDA,America/New_York,True,False,100225,99841,2015-07-01 04:00:00,2026-12-06 04:00:00,False
+PNM,Public Service Company of New Mexico,SW,America/Phoenix,True,False,100224,100200,2015-07-01 07:00:00,2026-12-06 06:00:00,False
+PSCO,Public Service Company of Colorado,NW,America/Denver,True,False,100225,99241,2015-07-01 06:00:00,2026-12-06 06:00:00,True
+PSEI,"Puget Sound Energy, Inc.",NW,America/Los_Angeles,True,False,100225,100201,2015-07-01 07:00:00,2026-12-06 07:00:00,True
+SC,South Carolina Public Service Authority,CAR,America/New_York,True,False,100219,96639,2015-07-01 04:00:00,2026-12-05 22:00:00,False
+SCEG,"Dominion Energy South Carolina, Inc.",CAR,America/New_York,True,False,100225,99161,2015-07-01 04:00:00,2026-12-06 04:00:00,False
+SCL,Seattle City Light,NW,America/Los_Angeles,True,False,100225,99839,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+SEC,Seminole Electric Cooperative,FLA,America/New_York,True,False,100225,99730,2015-07-01 04:00:00,2026-12-06 04:00:00,True
 SEPA,Southeastern Power Administration,SE,America/Chicago,False,False,99961,0,2015-07-01 05:00:00,2026-11-25 05:00:00,False
 SIKE,Sikeston Board Of Municipal Utilities,MIDW,America/Chicago,False,False,13009,0,2025-06-01 05:00:00,2026-11-25 05:00:00,False
-SOCO,"Southern Company Services, Inc. - Trans",SE,America/Chicago,True,False,99986,96085,2015-07-01 05:00:00,2026-11-26 06:00:00,False
-SPA,Southwestern Power Administration,CENT,America/Chicago,True,False,99986,98869,2015-07-01 05:00:00,2026-11-26 06:00:00,False
-SRP,Salt River Project Agricultural Improvement and Power District,SW,America/Phoenix,True,False,99984,93780,2015-07-01 07:00:00,2026-11-26 06:00:00,False
-SWPP,Southwest Power Pool,CENT,America/Chicago,True,False,99986,98931,2015-07-01 05:00:00,2026-11-26 06:00:00,False
-SWPW,Southwest Power Pool West Balancing Authority Area,NW,America/Chicago,True,False,5738,5257,2026-04-01 05:00:00,2026-11-26 06:00:00,False
-TAL,City of Tallahassee,FLA,America/New_York,True,False,99987,99985,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-TEC,Tampa Electric Company,FLA,America/New_York,True,False,99987,99861,2015-07-01 04:00:00,2026-11-26 06:00:00,False
-TEPC,Tucson Electric Power,SW,America/Phoenix,True,False,99984,99076,2015-07-01 07:00:00,2026-11-26 06:00:00,False
-TIDC,Turlock Irrigation District,CAL,America/Los_Angeles,True,False,99985,99795,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-TPWR,"City of Tacoma, Department of Public Utilities, Light Division",NW,America/Los_Angeles,True,False,99985,99985,2015-07-01 07:00:00,2026-11-26 07:00:00,False
-TVA,Tennessee Valley Authority,TEN,America/Chicago,True,False,99986,99766,2015-07-01 05:00:00,2026-11-26 06:00:00,False
+SOCO,"Southern Company Services, Inc. - Trans",SE,America/Chicago,True,False,100225,96325,2015-07-01 05:00:00,2026-12-06 05:00:00,False
+SPA,Southwestern Power Administration,CENT,America/Chicago,True,False,100212,98971,2015-07-01 05:00:00,2026-12-05 22:00:00,False
+SRP,Salt River Project Agricultural Improvement and Power District,SW,America/Phoenix,True,False,100224,94020,2015-07-01 07:00:00,2026-12-06 06:00:00,False
+SWPP,Southwest Power Pool,CENT,America/Chicago,True,False,100225,99171,2015-07-01 05:00:00,2026-12-06 05:00:00,False
+SWPW,Southwest Power Pool West Balancing Authority Area,NW,America/Chicago,True,False,5977,5497,2026-04-01 05:00:00,2026-12-06 05:00:00,False
+TAL,City of Tallahassee,FLA,America/New_York,True,False,100225,100225,2015-07-01 04:00:00,2026-12-06 04:00:00,False
+TEC,Tampa Electric Company,FLA,America/New_York,True,False,100225,100101,2015-07-01 04:00:00,2026-12-06 04:00:00,False
+TEPC,Tucson Electric Power,SW,America/Phoenix,True,False,100224,99316,2015-07-01 07:00:00,2026-12-06 06:00:00,False
+TIDC,Turlock Irrigation District,CAL,America/Los_Angeles,True,False,100225,100035,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+TPWR,"City of Tacoma, Department of Public Utilities, Light Division",NW,America/Los_Angeles,True,False,100225,100225,2015-07-01 07:00:00,2026-12-06 07:00:00,False
+TVA,Tennessee Valley Authority,TEN,America/Chicago,True,False,100225,100006,2015-07-01 05:00:00,2026-12-06 05:00:00,False
 WACM,Western Area Power Administration - Rocky Mountain Region,NW,America/Phoenix,True,True,94248,93456,2015-07-01 07:00:00,2026-04-01 06:00:00,True
-WALC,Western Area Power Administration - Desert Southwest Region,SW,America/Phoenix,True,False,99984,99936,2015-07-01 07:00:00,2026-11-26 06:00:00,False
+WALC,Western Area Power Administration - Desert Southwest Region,SW,America/Phoenix,True,False,100224,100176,2015-07-01 07:00:00,2026-12-06 06:00:00,False
 WAUE,Western Area Power Administration - Upper Great Plains East,NW,America/Denver,True,True,2208,0,2015-07-01 06:00:00,2015-10-01 05:00:00,False
 WAUW,Western Area Power Administration - Upper Great Plains West,NW,America/Denver,True,True,94248,91825,2015-07-01 06:00:00,2026-04-01 05:00:00,False
 WWA,"NaturEner Wind Watch, LLC",NW,America/Denver,False,True,89880,0,2015-07-01 06:00:00,2025-10-01 05:00:00,False

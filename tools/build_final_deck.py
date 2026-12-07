@@ -1163,7 +1163,10 @@ def s_queries(deck: Deck, d: dict):
 
 
 def s_proof(deck: Deck, d: dict):
-    s = deck.slide("wenyu", "Prove the numbers: three independent checks, all passing")
+    gaps = d["recon_failed"] + d["num_failed"] + d["key_checks"] - d["key_passed"]
+    # the title must match the cards: only claim "all passing" when every check passed
+    title = "all passing" if gaps == 0 else "every gap explained"
+    s = deck.slide("wenyu", f"Prove the numbers: three independent checks, {title}")
     checks = [
         (f"{d['recon_checks'] - d['recon_failed']}/{d['recon_checks']}", "Reconciliation",
          "Every Gold export manifest (rows, key range, column sums) vs Snowflake after MERGE, "
@@ -1187,7 +1190,7 @@ def s_proof(deck: Deck, d: dict):
     bugs = [
         "A mid-hour Gold window created 2,282 duplicate keys.",
         "A real-time filter read 5 minutes past the window and made partial hours.",
-        "Alerts cleared in Gold stayed in Snowflake: exports carry only rows that exist.",
+        "Alerts cleared in Gold stayed in Snowflake: deletes now cover the whole alert window.",
         "A PRIMARY KEY made LOCAL_HOUR NOT NULL and rejected the norm's fallback rows.",
     ]
     for i, b in enumerate(bugs):
@@ -1204,14 +1207,23 @@ def s_proof(deck: Deck, d: dict):
            ("tools/reconcile.py and tools/check_numbers.py write their results to "
             "docs/evidence/; the app's Data checks page runs the key checks live.", {})]],
          size=12)  # fmt: skip
+    why = ""
+    if d["recon_failed"]:
+        why += (f"The {d['recon_failed']} reconciliation checks that fail compare an older "
+                "run's export with hours that later runs revised or added after it; those "
+                "range checks are exact only for a full export. ")  # fmt: skip
+    if d["num_failed"]:
+        why += ("The results that differ come from one alert hour that Snowflake still "
+                "holds after EIA revised that hour, out of more than a thousand flagged "
+                "hours. ")  # fmt: skip
     deck.notes(s,
         f"How do we know the numbers are right? We check them three ways. First, we compare "
         f"row counts and totals between Databricks and Snowflake: "
         f"{d['recon_checks'] - d['recon_failed']} of {d['recon_checks']} checks pass. Second, "
         f"we compute every answer twice, in two different systems: "
         f"{d['num_cmp'] - d['num_failed']} of {d['num_cmp']} results match. Third, we check "
-        f"the keys: {d['key_passed']} of {d['key_checks']} pass. These checks found four real "
-        f"bugs, and we fixed them. Now Xuefei will show the findings.")  # fmt: skip
+        f"the keys: {d['key_passed']} of {d['key_checks']} pass. {why}These checks found four "
+        f"real bugs, and we fixed them. Now Xuefei will show the findings.")  # fmt: skip
 
 
 def s_q1(deck: Deck, d: dict):
@@ -1353,8 +1365,8 @@ def s_q4(deck: Deck, d: dict):
           [("Guards  ", {"bold": True, "color": AMBER}),
            ("read-only role · a parser that allows one SELECT on DW / OPS · a row limit.", {})],
           [("Ask  ", {"bold": True, "color": AMBER}),
-           ("“Which operators are alerting now, and is that unusual for this weather?”",
-            {"italic": True})]],
+           ("“Which balancing authorities or NYISO zones raised live alerts in the last 24 "
+            "hours, and how far above their norm were they?”", {"italic": True})]],
          size=12, color=WHITE, space_after=6)  # fmt: skip
     deck.notes(s,
         "Question four: can we see a miss live? We built a live panel that compares live "

@@ -1,30 +1,30 @@
 [
  {
   "dataset": "damlbmp_zone",
-  "sightings": "3960",
-  "distinct_keys": "3960",
+  "sightings": "7200",
+  "distinct_keys": "7200",
   "sightings_per_key": "1.0",
-  "file_versions": "11"
+  "file_versions": "20"
  },
  {
   "dataset": "isolf",
-  "sightings": "19008",
-  "distinct_keys": "4608",
-  "sightings_per_key": "4.1",
-  "file_versions": "11"
+  "sightings": "34560",
+  "distinct_keys": "7200",
+  "sightings_per_key": "4.8",
+  "file_versions": "20"
  },
  {
   "dataset": "pal",
-  "sightings": "3951882",
-  "distinct_keys": "30734",
-  "sightings_per_key": "128.6",
-  "file_versions": "2494"
+  "sightings": "8198564",
+  "distinct_keys": "60214",
+  "sightings_per_key": "136.2",
+  "file_versions": "5091"
  },
  {
   "dataset": "realtime_zone",
-  "sightings": "5604269",
-  "distinct_keys": "42120",
-  "sightings_per_key": "133.1",
-  "file_versions": "2446"
+  "sightings": "11609699",
+  "distinct_keys": "82440",
+  "sightings_per_key": "140.8",
+  "file_versions": "4992"
  }
 ]

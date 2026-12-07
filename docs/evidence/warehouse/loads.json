@@ -22,12 +22,12 @@
   {
     "TABLE_NAME": "ba_hour",
     "STATUS": "MERGED",
-    "N_LOADS": 200,
-    "N_RUNS": 104,
-    "ROWS_LOADED": 25807916,
-    "ROWS_MERGED": 19158365,
+    "N_LOADS": 510,
+    "N_RUNS": 414,
+    "ROWS_LOADED": 27012958,
+    "ROWS_MERGED": 19562675,
     "FIRST_LOAD": "2026-11-25 20:21:04.357000",
-    "LAST_LOAD": "2026-11-26 20:25:24.894000"
+    "LAST_LOAD": "2026-12-06 00:43:47.605000"
   },
   {
     "TABLE_NAME": "ba_quality",
@@ -62,32 +62,32 @@
   {
     "TABLE_NAME": "live_alerts",
     "STATUS": "CLEARED",
-    "N_LOADS": 18,
-    "N_RUNS": 18,
+    "N_LOADS": 88,
+    "N_RUNS": 88,
     "ROWS_LOADED": 0,
-    "ROWS_MERGED": 53,
+    "ROWS_MERGED": 272,
     "FIRST_LOAD": "2026-11-26 00:11:32.982000",
-    "LAST_LOAD": "2026-11-26 20:26:02.704000"
+    "LAST_LOAD": "2026-12-06 00:44:22.082000"
   },
   {
     "TABLE_NAME": "live_alerts",
     "STATUS": "MERGED",
-    "N_LOADS": 92,
-    "N_RUNS": 90,
-    "ROWS_LOADED": 39493,
-    "ROWS_MERGED": 11931,
+    "N_LOADS": 406,
+    "N_RUNS": 400,
+    "ROWS_LOADED": 155324,
+    "ROWS_MERGED": 46049,
     "FIRST_LOAD": "2026-11-25 22:10:51.619000",
-    "LAST_LOAD": "2026-11-26 20:26:01.762000"
+    "LAST_LOAD": "2026-12-06 00:44:21.152000"
   },
   {
     "TABLE_NAME": "node_price_hour",
     "STATUS": "MERGED",
-    "N_LOADS": 246,
-    "N_RUNS": 94,
-    "ROWS_LOADED": 77789433,
-    "ROWS_MERGED": 56465442,
+    "N_LOADS": 437,
+    "N_RUNS": 285,
+    "ROWS_LOADED": 81300044,
+    "ROWS_MERGED": 57352142,
     "FIRST_LOAD": "2026-11-25 22:10:21.213000",
-    "LAST_LOAD": "2026-11-26 20:25:43.940000"
+    "LAST_LOAD": "2026-11-28 20:25:44.345000"
   },
   {
     "TABLE_NAME": "nyiso_zone",
@@ -102,12 +102,12 @@
   {
     "TABLE_NAME": "nyiso_zone_hour",
     "STATUS": "MERGED",
-    "N_LOADS": 146,
-    "N_RUNS": 104,
-    "ROWS_LOADED": 4832268,
-    "ROWS_MERGED": 3582336,
+    "N_LOADS": 456,
+    "N_RUNS": 414,
+    "ROWS_LOADED": 5104428,
+    "ROWS_MERGED": 3671376,
     "FIRST_LOAD": "2026-11-25 20:21:12.364000",
-    "LAST_LOAD": "2026-11-26 20:25:33.132000"
+    "LAST_LOAD": "2026-12-06 00:43:57.361000"
   },
   {
     "TABLE_NAME": "price_node",
@@ -122,12 +122,12 @@
   {
     "TABLE_NAME": "stream_batches",
     "STATUS": "MERGED",
-    "N_LOADS": 166,
-    "N_RUNS": 79,
-    "ROWS_LOADED": 219,
-    "ROWS_MERGED": 219,
+    "N_LOADS": 855,
+    "N_RUNS": 389,
+    "ROWS_LOADED": 927,
+    "ROWS_MERGED": 927,
     "FIRST_LOAD": "2026-11-26 00:45:47.321000",
-    "LAST_LOAD": "2026-11-26 20:26:09.482000"
+    "LAST_LOAD": "2026-12-06 00:44:30.465000"
   },
   {
     "TABLE_NAME": "weather_point",

@@ -86,7 +86,7 @@ The latest result is **159/159 checks passed** after the final history load
 
 1. A mid-hour Gold window created 2,282 duplicate keys.
 2. An RT filter read 5 minutes past the window end and created partial hours.
-3. Alerts that Gold had cleared stayed in Snowflake, because exports carry only rows that exist.
+3. Alerts that Gold had cleared stayed in Snowflake, because exports carry only rows that exist. Since Dec 7 the warehouse deletes them over the run's whole alert window (`window_start` in the manifest), not just between the alert hours still standing.
 4. A PRIMARY KEY made `LOCAL_HOUR` NOT NULL and rejected the norm's fallback rows.
 
 Each one now has a fix and a guard. `docs/interfaces.md` ("Exports") explains how revisions are
@@ -121,8 +121,10 @@ After that nobody needs a cloud account to record. Details and commands (in Chin
 5. `tools\freeze_deck.ps1`: exports all the evidence (stream, lake, warehouse, reconciliation,
    numbers check), builds the deck and the scripts with the demo videos embedded, sets them to
    play when their slide appears, and exports the PDF. Commit `docs/evidence/`.
-6. Pause everything: `tools\gcp\99_teardown.ps1 -DryRun`, then without `-DryRun`. Keep the
-   resources (do not delete) until the video is submitted, in case a demo must be redone.
+6. **Changed Dec 5: no teardown.** The professor wants the pipeline to keep running, so switch
+   to the interim cadence instead (Databricks and the Snowflake loads hourly; commands in
+   `docs/design/live-stream-on-gcp.md`, "Interim"). The move to Cloud Run was dropped on Dec 7:
+   the Databricks stream stays on until after the submission.
 7. Send the frozen `GridWatch_Final.pptx` to everyone. Nobody rebuilds it after this.
 
 **Dec 2–4 (everyone): record your part**
