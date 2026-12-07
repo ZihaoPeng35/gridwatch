@@ -97,3 +97,12 @@ def test_stream_log_is_exported_on_its_own_version_column():
     for table, (tcol, measures) in {**pipeline.EXPORT_TABLES, **pipeline.STREAM_LOG_EXPORT}.items():
         cols = {n for n, _ in pipeline.export_spec(table)[0].columns}
         assert tcol in cols and set(measures) <= cols
+
+
+def test_alert_window_start_goes_into_the_live_alerts_manifest():
+    from datetime import datetime
+
+    # a whole hour, 48 h back: the run recomputes every alert from here on
+    start = pipeline.alerts_window_start(datetime(2026, 12, 7, 17, 27, 46))
+    assert start == datetime(2026, 12, 5, 17, 0)
+    _parse(f"SELECT {pipeline._sql_ts(start)}")

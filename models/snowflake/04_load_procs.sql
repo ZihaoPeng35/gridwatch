@@ -920,16 +920,26 @@ BEGIN
   GROUP BY s.RUN_ID, s.FILE_NAME;
 
   -- Deletes: Gold's MERGE drops an alert that a revision (new data or a new norm) cleared, and
-  -- exports only rows that exist. Every stream run re-stamps UPDATED_UTC on each alert still
-  -- valid in its window, so inside the newest run's key range a DW alert with an older version
-  -- is one Gold has cleared.
+  -- exports only rows that exist. Every stream run recomputes every alert from its window start
+  -- on and re-stamps UPDATED_UTC on each one still valid, so from there on a DW alert with an
+  -- older version is one Gold has cleared. The window start comes from the run's manifest
+  -- (`window_start`); a manifest without it falls back to the range of the exported rows, which
+  -- misses alerts cleared before the earliest or after the latest alert still standing.
   DELETE FROM GRIDWATCH.DW.FACT_LIVE_ALERT t
   USING (
-    SELECT RUN_ID, MIN(HOUR_START_UTC) AS LO, MAX(HOUR_START_UTC) AS HI, MIN(UPDATED_UTC) AS VER
-    FROM GRIDWATCH.STAGE.LIVE_ALERTS
-    WHERE MERGE_ID = :P_LOAD_ID AND MERGED_AT IS NULL
-    GROUP BY RUN_ID
-    QUALIFY ROW_NUMBER() OVER (ORDER BY VER DESC, RUN_ID DESC) = 1
+    SELECT x.RUN_ID, x.VER,
+           COALESCE(TRY_TO_TIMESTAMP_NTZ(m.RAW:"window_start"::VARCHAR), x.LO) AS LO,
+           IFF(TRY_TO_TIMESTAMP_NTZ(m.RAW:"window_start"::VARCHAR) IS NULL, x.HI,
+               '9999-12-31'::TIMESTAMP_NTZ) AS HI
+    FROM (
+      SELECT RUN_ID, MIN(HOUR_START_UTC) AS LO, MAX(HOUR_START_UTC) AS HI, MIN(UPDATED_UTC) AS VER
+      FROM GRIDWATCH.STAGE.LIVE_ALERTS
+      WHERE MERGE_ID = :P_LOAD_ID AND MERGED_AT IS NULL
+      GROUP BY RUN_ID
+      QUALIFY ROW_NUMBER() OVER (ORDER BY VER DESC, RUN_ID DESC) = 1
+    ) x
+    LEFT JOIN GRIDWATCH.OPS.EXPORT_MANIFEST m
+      ON m.TABLE_NAME = 'live_alerts' AND m.RUN_ID = x.RUN_ID
   ) r
   WHERE t.HOUR_START_UTC BETWEEN r.LO AND r.HI AND t.UPDATED_UTC < r.VER;
   v_cleared := SQLROWCOUNT;
@@ -937,7 +947,7 @@ BEGIN
   INSERT INTO GRIDWATCH.OPS.LOAD_LOG (TABLE_NAME, RUN_ID, ROWS_LOADED, ROWS_MERGED, LOADED_AT,
                                       LOAD_ID, STATUS, MESSAGE)
   SELECT 'live_alerts', MAX(RUN_ID), 0, :v_cleared, SYSDATE(), :P_LOAD_ID, 'CLEARED',
-         'alerts Gold cleared after a revision, deleted inside the newest run''s key range'
+         'alerts Gold cleared after a revision, deleted inside the newest run''s alert window'
   FROM GRIDWATCH.STAGE.LIVE_ALERTS
   WHERE MERGE_ID = :P_LOAD_ID AND MERGED_AT IS NULL
   HAVING :v_cleared > 0;

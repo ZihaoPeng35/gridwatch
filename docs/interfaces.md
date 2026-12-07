@@ -131,7 +131,7 @@ Paths are relative to the landing root and identical in GCS and the Volume.
 | `bronze/raw/weather_history/{kind}/{point_id}_{sha16}.json.gz` | backfill | no | Open-Meteo responses as served |
 | `reference/{table}/{YYYYMMDD}_{sha16}.csv` | Cloud SQL export | yes | Reference tables, including the SCD2 columns |
 | `exports/{gold_table}/{run_id}/part-*.parquet` | Databricks export task (writes to the Volume) | Volume → GCS | Gold rows for Snowflake |
-| `exports/_manifests/{gold_table}/{run_id}.json` | Databricks export task | Volume → GCS | `{table, run_id, rows, min_key, max_key, sums}`, for reconciliation |
+| `exports/_manifests/{gold_table}/{run_id}.json` | Databricks export task | Volume → GCS | `{table, run_id, rows, min_key, max_key, sums, since_utc}`, for reconciliation; live_alerts also `window_start` (first hour the run recomputed) for the alert deletes |
 
 `{sha16}` is always the first 16 hex characters of the SHA-256 of the uncompressed content. A
 changed file therefore gets a new name, and a re-run never overwrites anything.
@@ -217,9 +217,13 @@ column is at or after a cutoff. For Gold tables that column is `updated_utc` and
 start of the Gold refresh. For `stream_batches` it is `processed_utc` and the cutoff is the start of
 the stream step. The first `stream_batches` export ships the whole log. Two consequences for
 Snowflake:
-- Every stream run re-stamps `updated_utc` on each live alert still valid in its 48 h window. So
-  inside the newest run's key range, an older DW alert is one that Gold's MERGE deleted after a
-  revision. `OPS.MERGE_LIVE_ALERTS` deletes it and logs `STATUS = 'CLEARED'` in `OPS.LOAD_LOG`.
+- Every stream run recomputes every live alert from its window start (48 h back, on the hour) and
+  re-stamps `updated_utc` on each one still valid. So from the window start on, an older DW alert
+  is one that Gold's MERGE deleted after a revision. `OPS.MERGE_LIVE_ALERTS` deletes it and logs
+  `STATUS = 'CLEARED'` in `OPS.LOAD_LOG`. The window start comes from the manifest's
+  `window_start` (since Dec 7). Before that the delete used the range of the exported rows, which
+  missed an alert cleared before the earliest alert still standing; `tools/clear_stale_alerts.py`
+  removed the one it left (AZPS, 2026-11-25 16:00 UTC).
 - A later run may revise a key that an earlier run exported. Reconciliation counts such a key at the
   earlier run's staged value (`dw_range_sum`). `dw_range_revised_later` proves that the DW version
   of each such key is newer or equal.

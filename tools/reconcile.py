@@ -1,6 +1,6 @@
 """Prove the numbers: reconcile Databricks export manifests against Snowflake STAGE and DW.
 
-    python tools/reconcile.py                       # latest run of every Gold table
+    python tools/reconcile.py                       # newest run of every Gold table
     python tools/reconcile.py --run-id 20261201T1200Z --run-id 20261201T1300Z
     python tools/reconcile.py --connection gridwatch --no-write
 
@@ -42,7 +42,7 @@ GLOBAL_RUN = "global"  # run_id used when no export manifest exists yet
 # before its data files (volume-sync copies them in turn, the hourly load may run in between);
 # such a run is "pending", not failed, and is listed separately.
 LATEST_RUNS_SQL = """
-SELECT m.TABLE_NAME, m.RUN_ID
+SELECT m.TABLE_NAME, m.RUN_ID, m.LOADED_AT
 FROM GRIDWATCH.OPS.EXPORT_MANIFEST m
 WHERE EXISTS (SELECT 1 FROM GRIDWATCH.OPS.LOAD_LOG l
               WHERE l.TABLE_NAME = m.TABLE_NAME AND l.RUN_ID = m.RUN_ID AND l.STATUS = 'MERGED')
@@ -65,12 +65,40 @@ ORDER BY TABLE_NAME, CHECK_NAME
 """
 
 
-def plan_runs(latest: list[tuple[str, str]], explicit: list[str] | None) -> list[str]:
-    """Distinct run ids to reconcile, in a stable order."""
+def plan_runs(latest: list[tuple], explicit: list[str] | None) -> list[str]:
+    """Distinct run ids to reconcile, oldest first.
+
+    `latest` holds (table, run_id, loaded_at) of each table's newest merged run. A table that
+    stopped being exported (node_price_hour after the history load) keeps an old newest run, so
+    the list can mix old and new runs. The newest run goes last: OPS.RECONCILIATION keeps every
+    result and the app's Data checks page shows the latest per check name, which must be the
+    newest run's.
+    """
     if explicit:
         return list(dict.fromkeys(explicit))
-    runs = list(dict.fromkeys(run for _table, run in latest))
+    newest: dict[str, object] = {}
+    for _table, run, loaded_at in latest:
+        newest[run] = max(newest.get(run, loaded_at), loaded_at)
+    runs = sorted(newest, key=lambda r: (newest[r], r))
     return runs or [GLOBAL_RUN]
+
+
+def counts(rec: dict, latest_pairs: set[tuple[str, str]] | None) -> bool:
+    """Whether a check result counts toward the evidence.
+
+    OPS.RECONCILE(run) checks every table the run exported. When the run is only the newest run
+    of some other table, its range checks for this table compare an old manifest with rows that
+    later runs revised or added, so they would fail without anything being wrong. A per-table
+    check (named "<gold table>.<check>") counts only for the run that is that table's newest.
+    Global checks (DIM_*, FACT_*.duplicate_keys, facts.*) always count. With explicit --run-id,
+    everything counts.
+    """
+    if latest_pairs is None:
+        return True
+    table = str(rec["TABLE_NAME"])
+    if not str(rec["CHECK_NAME"]).startswith(table + "."):
+        return True
+    return (table, str(rec["RUN_ID"])) in latest_pairs
 
 
 def to_record(row) -> dict:
@@ -135,7 +163,9 @@ def run(conn, run_ids: list[str] | None, refresh: bool) -> list[dict]:
     if refresh:
         cur.execute("CALL GRIDWATCH.OPS.LOAD_MANIFESTS()")
     cur.execute(LATEST_RUNS_SQL)
-    runs = plan_runs(cur.fetchall(), run_ids)
+    latest = cur.fetchall()
+    runs = plan_runs(latest, run_ids)
+    latest_pairs = None if run_ids else {(str(t), str(r)) for t, r, _at in latest}
     records: list[dict] = []
     for i, run_id in enumerate(runs):
         include_global = i == len(runs) - 1
@@ -143,7 +173,7 @@ def run(conn, run_ids: list[str] | None, refresh: bool) -> list[dict]:
         result = cur.fetchone()[0]
         result = json.loads(result) if isinstance(result, str) else result
         cur.execute(CHECKS_SQL, (result["check_id"],))
-        records += [to_record(row) for row in cur.fetchall()]
+        records += [rec for rec in map(to_record, cur.fetchall()) if counts(rec, latest_pairs)]
     cur.execute(PENDING_RUNS_SQL)
     for table, run_id, loaded_at in cur.fetchall():
         print(f"pending (manifest in, data not merged yet): {table} {run_id} since {loaded_at}")

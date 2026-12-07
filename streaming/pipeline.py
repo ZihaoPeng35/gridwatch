@@ -23,7 +23,7 @@ import json
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from ingest.eia import REGIONS
 from lake import contracts as c
@@ -359,6 +359,19 @@ def gold_window(hours_back: int, hours_ahead: int = 36) -> tuple[str, str]:
     return start, end
 
 
+ALERT_HOURS = 48  # live alerts are recomputed for the last 48 hours on every run
+
+
+def alerts_window_start(started: datetime) -> datetime:
+    """First hour of the live-alert window: the run recomputes every alert from here on.
+
+    It goes into the live_alerts manifest as `window_start`, so the warehouse can delete the
+    alerts Gold cleared anywhere in the window. The range of the exported rows is not enough: an
+    alert cleared before the earliest alert still standing would stay in Snowflake.
+    """
+    return (started - timedelta(hours=ALERT_HOURS)).replace(minute=0, second=0, microsecond=0)
+
+
 def refresh_gold(spark, catalog: str, prefix: str, hours_back: int = 72) -> datetime:
     """Recompute the live window of Gold with the shared SQL; returns the refresh start time."""
     started = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
@@ -373,15 +386,20 @@ def refresh_gold(spark, catalog: str, prefix: str, hours_back: int = 72) -> date
         spec = c.GOLD[table]
         spark.sql(c.upsert_sql(spec.fqn(catalog, prefix), "gold_src", spec,
                                prune=f"t.hour_start_utc >= {start}"))  # fmt: skip
-    alerts_start = "date_trunc('HOUR', current_timestamp() - INTERVAL 48 HOURS)"
+    alerts_start = _sql_ts(alerts_window_start(started))
     spark.sql(gold.live_alerts_select(n, alerts_start)).createOrReplaceTempView("alerts_src")
     spark.sql(gold.live_alerts_merge(c.GOLD["live_alerts"].fqn(catalog, prefix), "alerts_src"))
     return started
 
 
 def export_gold(spark, volume: str, catalog: str, prefix: str, since: datetime, run_id: str,
-                tables=EXPORT_TABLES) -> list[dict]:  # fmt: skip
-    """Write rows updated since `since` to exports/<table>/<run_id>/ + a manifest."""
+                tables=EXPORT_TABLES,
+                windows: dict[str, datetime] | None = None) -> list[dict]:  # fmt: skip
+    """Write rows updated since `since` to exports/<table>/<run_id>/ + a manifest.
+
+    `windows` maps a table to the first hour this run recomputed in full; it is written to the
+    manifest as `window_start` (live_alerts: the warehouse deletes cleared alerts from there).
+    """
     manifests = []
     for table, (tcol, measures) in tables.items():
         spec, version_col = export_spec(table)
@@ -407,6 +425,8 @@ def export_gold(spark, volume: str, catalog: str, prefix: str, since: datetime, 
             "sums": {m: stats[f"sum_{m}"] for m in measures},
             "since_utc": since.isoformat() + "Z",
         }
+        if windows and table in windows:
+            manifest["window_start"] = f"{windows[table]:%Y-%m-%d %H:%M:%S}"
         _write_text(f"{volume}/exports/_manifests/{table}/{run_id}.json", json.dumps(manifest))
         manifests.append(manifest)
     return manifests
@@ -437,7 +457,8 @@ def run(spark, *, catalog=c.CATALOG, prefix=c.SCHEMA_PREFIX, streams=None, gold_
     manifests = []
     if export:
         run_id = new_run_id()
-        manifests = export_gold(spark, volume, catalog, prefix, since, run_id)
+        windows = {"live_alerts": alerts_window_start(since)}
+        manifests = export_gold(spark, volume, catalog, prefix, since, run_id, windows=windows)
         # this run's micro-batches; the first export ships the whole log (MERGE dedupes)
         first = not _path_exists(f"{volume}/exports/_manifests/stream_batches")
         log_since = datetime(1970, 1, 1) if first else streams_started

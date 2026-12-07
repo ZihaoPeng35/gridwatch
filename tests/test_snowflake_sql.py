@@ -404,6 +404,15 @@ def test_merge_proc_inserts_every_gold_column_and_dedupes(gold):
     assert f"PARTITION BY {keys}" in re.sub(r"\s+", " ", merge), "source not deduped on key"
 
 
+def test_cleared_alerts_are_deleted_over_the_whole_alert_window():
+    text = (SQL_DIR / "04_load_procs.sql").read_text(encoding="utf-8")
+    proc = text.split("PROCEDURE GRIDWATCH.OPS.MERGE_LIVE_ALERTS(")[1].split("$$;")[0]
+    delete = re.sub(r"\s+", " ", proc.split("DELETE FROM GRIDWATCH.DW.FACT_LIVE_ALERT")[1])
+    # the manifest's window start, not the range of the rows that still stand
+    assert 'm.RAW:"window_start"' in delete and "m.TABLE_NAME = 'live_alerts'" in delete
+    assert "t.UPDATED_UTC < r.VER" in delete
+
+
 def test_copy_uses_parquet_pattern_and_match_by_name():
     text = (SQL_DIR / "04_load_procs.sql").read_text(encoding="utf-8")
     assert "PATTERN = ''.*[.]parquet''" in text
@@ -432,11 +441,26 @@ def test_reconcile_report_and_evidence(tmp_path):
     from datetime import UTC, datetime
 
     rec = _load(ROOT / "tools" / "reconcile.py", "gw_reconcile")
-    assert rec.plan_runs(
-        [("ba_hour", "r2"), ("live_alerts", "r2"), ("ba_quality", "r1")], None
-    ) == ["r2", "r1"]
+    t1, t2 = datetime(2026, 11, 28), datetime(2026, 12, 6)
+    latest = [("ba_hour", "r2", t2), ("live_alerts", "r2", t2), ("node_price_hour", "r1", t1)]
+    # oldest run first: the newest run's results must be written last (app shows the latest)
+    assert rec.plan_runs(latest, None) == ["r1", "r2"]
     assert rec.plan_runs([], None) == [rec.GLOBAL_RUN]
-    assert rec.plan_runs([("ba_hour", "r2")], ["x", "x", "y"]) == ["x", "y"]
+    assert rec.plan_runs([("ba_hour", "r2", t2)], ["x", "x", "y"]) == ["x", "y"]
+    pairs = {(tb, r) for tb, r, _ in latest}
+
+    def check(name, table, run):
+        return {"CHECK_NAME": name, "TABLE_NAME": table, "RUN_ID": run}
+
+    # an old run's per-table check for a table that a newer run has since changed: not counted
+    assert not rec.counts(check("ba_hour.dw_range_rows", "ba_hour", "r1"), pairs)
+    assert rec.counts(check("ba_hour.dw_range_rows", "ba_hour", "r2"), pairs)
+    assert rec.counts(check("node_price_hour.rows", "node_price_hour", "r1"), pairs)
+    # global checks always count, whichever run carried them
+    assert rec.counts(check("FACT_BA_HOUR.duplicate_keys", "ba_hour", "r1"), pairs)
+    assert rec.counts(check("DIM_BA.scd2_overlaps", "balancing_authority", "r1"), pairs)
+    # explicit --run-id: everything counts
+    assert rec.counts(check("ba_hour.dw_range_rows", "ba_hour", "r1"), None)
     rows = [
         ("ba_hour.rows", "ba_hour", "r2", "10", "10", 0.0, True, "d", datetime(2026, 12, 1), "c1"),
         ("ba_hour.sum(DEMAND_MW)", "ba_hour", "r2", "5.5", "5.0", -0.5, False, "d", None, "c1"),
