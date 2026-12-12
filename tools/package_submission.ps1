@@ -47,8 +47,17 @@ try {
     if ($bad.Count) { throw "refusing to pack: $($bad.FullName -join ', ')" }
 
     if (Test-Path $Out) { Remove-Item -Force $Out }
-    Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $Out
-    $n = (Get-ChildItem -Recurse -File $staging).Count
+    # Windows PowerShell 5.1 Compress-Archive writes backslash entry names, which macOS
+    # Archive Utility extracts as flat files; bsdtar (tar.exe, Windows 10+) writes "/".
+    $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+    Push-Location $staging
+    try {
+        & "$env:SystemRoot\System32\tar.exe" -a -c -f $Out gridwatch presentation
+        if ($LASTEXITCODE -ne 0) { throw "tar failed" }
+    } finally {
+        Pop-Location
+    }
+    $n =(Get-ChildItem -Recurse -File $staging).Count
     $mb = [math]::Round((Get-Item $Out).Length / 1MB, 1)
     Remove-Item -Recurse -Force $staging
     Write-Output "Packed $n files from HEAD $sha + presentation: $Out ($mb MB)"
